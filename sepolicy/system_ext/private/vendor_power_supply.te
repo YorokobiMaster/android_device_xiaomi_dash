@@ -1,9 +1,6 @@
 # Copyright (C) 2026 YorokobiMaster
 # SPDX-License-Identifier: Apache-2.0
 
-# Retained vendor battery type shared by health and Power clients.
-type sysfs_battery_supply;
-
 # Types owned by the retained vendor policy.
 type hal_batteryantiaging_default, domain;
 type sysfs_ti_battery;
