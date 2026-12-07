@@ -2,7 +2,7 @@
 <!-- MIUI ADD: Adapt_MIUIAdaptFrame -->
 <displayConfiguration>
     <!-- Global Brightness-Nit mapping -->
-    <screenBrightnessMap>
+    <screenBrightnessMap interpolation="linear">
         <point>
             <value>0.000854597</value>
             <nits>2.0</nits>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0 -->
+<dualAmbientLight version="1">
+    <assistSensor stringType="xiaomi.sensor.lux_b" fallbackType="33171055"
+                  wakeUp="false" rateMs="250" />
+    <filter shortHorizonMs="1000" longHorizonMs="1500" bufferHorizonMs="5000"
+            weightingInterceptMs="1500" predictionTimeMs="100" />
+    <!-- Absolute lux thresholds from OS4.0.4.0.XPLCNXM, not percentages. -->
+    <hysteresis mode="spline" bypassAboveLux="hbm" noHbmFallbackLux="6000"
+                smallBrighteningDebounceMs="5000">
+        <brightening>0:2, 3:6, 4:8.51, 6:13.66, 7:14.84, 8:15.46, 9:17.22,
+            15:28.44, 30:160, 600:992.58, 1677.4:3000, 2000:4038.77,
+            2500:5738.77, 3000:7538.77, 8500:13038.77</brightening>
+        <smallBrightening>0:2, 3:6, 4:8.51, 6:13.66, 7:14.84, 8:15.46, 9:17.22,
+            15:23.064001, 30:108, 600:835.54803, 1677.4:2470.96, 2000:3223.2622,
+            2500:4443.262, 3000:5738.77, 8500:11223.262</smallBrightening>
+        <darkening>0:0, 1:0.32, 7:3.53, 8:3.8, 9:4.1, 10:4.45, 11:4.82, 12:5.2,
+            13:5.58, 14:6.05, 15:6.9, 30:15.83, 199:34.31, 200:41.39,
+            360:45.34, 600:216.99, 1010.47:600, 3000:2052.56, 20000:10011.96</darkening>
+    </hysteresis>
+    <torchGuard enabled="true" lensFacing="back" cooldownMs="1800" treatUnavailableAsTorch="true">
+        <excludeMetadataInt key="com.xiaomi.cameraid.role.cameraIds" values="100,101,102" />
+        <excludeMetadataInt key="com.xiaomi.cameraid.role.cameraId" values="100,101,102" />
+    </torchGuard>
+    <stepDarkeningGuard enabled="true" windowMs="1300" delayExtensionMs="3000" />
+</dualAmbientLight>

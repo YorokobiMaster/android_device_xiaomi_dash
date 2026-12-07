@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Redmi Turbo 5 Max, OS4.0.4.0.XPLCNXM: normal (not CBM brightening) wake limits. -->
+<brightnessMemory version="1">
+    <edit boundariesLux="30, 300" />
+    <!-- config_userAmbientLux / config_ambientLux{Min,Max}NitPoints -->
+    <envelope lux="0, 2, 30, 100, 1100, 3000, 20000"
+              minNits="0, 0, 23, 26, 52.8, 200, 500.1"
+              maxNits="84, 84, 150, 185, 307.2, 691.2, 1400" />
+</brightnessMemory>
