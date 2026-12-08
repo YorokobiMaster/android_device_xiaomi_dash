@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (C) 2026 YorokobiMaster
      SPDX-License-Identifier: Apache-2.0 -->
-<dualAmbientLight version="1">
+<dualAmbientLight>
     <assistSensor stringType="xiaomi.sensor.lux_b" fallbackType="33171055"
                   wakeUp="false" rateMs="250" />
     <filter shortHorizonMs="1000" longHorizonMs="1500" bufferHorizonMs="5000"
