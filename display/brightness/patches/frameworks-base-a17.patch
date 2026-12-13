@@ -3,7 +3,7 @@
 # then the same path from brightness-memory, before this patch.
 
 diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
-index a102e97ed..8c6069539 100644
+index a102e97..8c60695 100644
 --- a/core/res/res/values/config.xml
 +++ b/core/res/res/values/config.xml
 @@ -6123,8 +6123,10 @@
@@ -15,11 +15,11 @@ index a102e97ed..8c6069539 100644
      <string name="config_ambientLightPolicy" translatable="false" />
 +    <string name="config_deviceBrightnessPolicy" translatable="false" />
 +    <string name="config_deviceBrightnessRampPolicy" translatable="false" />
-
+ 
      <!-- Whether or not to enable automatic heap dumps for the system server on debuggable builds. -->
      <bool name="config_debugEnableAutomaticSystemServerHeapDumps">false</bool>
 diff --git a/core/res/res/values/symbols.xml b/core/res/res/values/symbols.xml
-index 12d22aca3..39cb91b2e 100644
+index 12d22ac..39cb91b 100644
 --- a/core/res/res/values/symbols.xml
 +++ b/core/res/res/values/symbols.xml
 @@ -4760,6 +4760,8 @@
@@ -31,88 +31,9 @@ index 12d22aca3..39cb91b2e 100644
  
    <java-symbol type="dimen" name="notification_min_height" />
  
-diff --git a/services/core/java/com/android/server/display/DeviceAmbientPolicy.java b/services/core/java/com/android/server/display/DeviceAmbientPolicy.java
-new file mode 100644
-index 000000000..11e028055
---- /dev/null
-+++ b/services/core/java/com/android/server/display/DeviceAmbientPolicy.java
-@@ -0,0 +1,73 @@
-+/*
-+ * Copyright (C) 2026 The Android Open Source Project
-+ *
-+ * Licensed under the Apache License, Version 2.0 (the "License");
-+ * you may not use this file except in compliance with the License.
-+ * You may obtain a copy of the License at
-+ *
-+ *      http://www.apache.org/licenses/LICENSE-2.0
-+ *
-+ * Unless required by applicable law or agreed to in writing, software
-+ * distributed under the License is distributed on an "AS IS" BASIS,
-+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-+ * See the License for the specific language governing permissions and
-+ * limitations under the License.
-+ */
-+package com.android.server.display;
-+
-+import java.io.PrintWriter;
-+
-+/**
-+ * Device ambient estimator, called only on the automatic brightness handler.
-+ * The controller retains sensor ownership, the evaluation timer, mapping and short-term model.
-+ * Implementations must not subscribe in their constructor. All times here are uptime millis.
-+ * @hide
-+ */
-+public interface DeviceAmbientPolicy {
-+    /** ABC-side sink used by the policy's independent assist timer. */
-+    interface Callbacks {
-+        void applyAmbientLux(int event, float lux, boolean needUpdateLux,
-+                boolean needUpdateBrightness, float mainThresholdLux);
-+        void reportFailure(RuntimeException failure);
-+        float getAmbientLux();
-+    }
-+
-+    /** Optional device threshold contract; ABC still owns threshold timing and application. */
-+    record Thresholds(float brightening, float smallBrightening, float darkening,
-+            long smallBrighteningDebounceMillis) {}
-+
-+    void start(long uptimeMillis);
-+    void stop();
-+    /** Receives ABC-owned main estimates; the policy returns arbitration flags only. */
-+    default Evaluation onMainAmbientLux(long uptimeMillis, float mainSlowLux, float mainFastLux,
-+            float mainBrighteningThreshold, float mainSmallBrighteningThreshold,
-+            float mainDarkeningThreshold, long nextBrighteningTransition,
-+            long nextDarkeningTransition, boolean initial) {
-+        return new Evaluation(0, Float.NaN, false, false, Float.NaN, null);
-+    }
-+    /** Installs the callback used only for assist-channel decisions. */
-+    default void setCallbacks(Callbacks callbacks) {}
-+    default Thresholds getMainThresholds(float lux) { return null; }
-+    /** Runs on the dumpsys thread; implementations must dump from an immutable snapshot. */
-+    default void dump(PrintWriter writer) {}
-+
-+    /** NaN lux retains the current estimate. */
-+    final class Evaluation {
-+        public final int event;
-+        public final float lux;
-+        public final boolean needUpdateLux;
-+        public final boolean needUpdateBrightness;
-+        public final float mainThresholdLux;
-+        public final String reason;
-+
-+        public Evaluation(int event, float lux, boolean needUpdateLux,
-+                boolean needUpdateBrightness, float mainThresholdLux, String reason) {
-+            this.event = event;
-+            this.lux = lux;
-+            this.needUpdateLux = needUpdateLux;
-+            this.needUpdateBrightness = needUpdateBrightness;
-+            this.mainThresholdLux = mainThresholdLux;
-+            this.reason = reason;
-+        }
-+    }
-+}
 diff --git a/services/core/java/com/android/server/display/DeviceBrightnessPolicy.java b/services/core/java/com/android/server/display/DeviceBrightnessPolicy.java
 new file mode 100644
-index 000000000..2057b2405
+index 0000000..2057b24
 --- /dev/null
 +++ b/services/core/java/com/android/server/display/DeviceBrightnessPolicy.java
 @@ -0,0 +1,29 @@
@@ -147,7 +68,7 @@ index 000000000..2057b2405
 +}
 diff --git a/services/core/java/com/android/server/display/DeviceBrightnessRampPolicy.java b/services/core/java/com/android/server/display/DeviceBrightnessRampPolicy.java
 new file mode 100644
-index 000000000..5388acb1c
+index 0000000..5388acb
 --- /dev/null
 +++ b/services/core/java/com/android/server/display/DeviceBrightnessRampPolicy.java
 @@ -0,0 +1,27 @@
@@ -179,7 +100,7 @@ index 000000000..5388acb1c
 +            float currentLinearBrightness, float targetLinearBrightness);
 +}
 diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
-index 5a94e97c2..bf26f0c1c 100644
+index 5a94e97..bf26f0c 100644
 --- a/services/core/java/com/android/server/display/DisplayPowerController.java
 +++ b/services/core/java/com/android/server/display/DisplayPowerController.java
 @@ -394,6 +394,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
@@ -367,7 +288,7 @@ index 5a94e97c2..bf26f0c1c 100644
          pw.println();
          if (mBrightnessRangeController != null) {
 diff --git a/services/core/java/com/android/server/display/HighBrightnessModeController.java b/services/core/java/com/android/server/display/HighBrightnessModeController.java
-index c742640be..38f364d00 100644
+index c742640..38f364d 100644
 --- a/services/core/java/com/android/server/display/HighBrightnessModeController.java
 +++ b/services/core/java/com/android/server/display/HighBrightnessModeController.java
 @@ -500,7 +500,7 @@ class HighBrightnessModeController {
@@ -380,7 +301,7 @@ index c742640be..38f364d00 100644
              nextTimeout = currentTime + remainingTime;
          } else if (!mIsTimeAvailable && hbmEvents.size() > 0) {
 diff --git a/services/core/java/com/android/server/display/RampAnimator.java b/services/core/java/com/android/server/display/RampAnimator.java
-index 1d8d0823f..171b10190 100644
+index 1d8d082..171b101 100644
 --- a/services/core/java/com/android/server/display/RampAnimator.java
 +++ b/services/core/java/com/android/server/display/RampAnimator.java
 @@ -49,6 +49,10 @@ class RampAnimator<T> {
@@ -580,7 +501,7 @@ index 1d8d0823f..171b10190 100644
  
              if (shouldBeAnimating != mAwaitingCallback) {
 diff --git a/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java b/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
-index 48400a0a4..ed9fa6356 100644
+index 48400a0..ed9fa63 100644
 --- a/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
 +++ b/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
 @@ -93,6 +93,39 @@ public class BrightnessClamperController {
@@ -678,7 +599,7 @@ index 48400a0a4..ed9fa6356 100644
          if (needToNotifyExternalListener(mModifiersAggregatedState, newAggregatedState)) {
              mClamperChangeListenerExternal.onChanged();
 diff --git a/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java b/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
-index 180abc67a..2c0d15fa9 100644
+index 180abc6..2c0d15f 100644
 --- a/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
 +++ b/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
 @@ -301,6 +301,10 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
@@ -693,19 +614,17 @@ index 180abc67a..2c0d15fa9 100644
          if (mMaxBrightness == desiredMaxBrightness) {
              mPendingMaxBrightness = mMaxBrightness;
 diff --git a/services/proguard.flags b/services/proguard.flags
-index 5b644122e..2d7e42ceb 100644
+index 7e0f80b..de89dd1 100644
 --- a/services/proguard.flags
 +++ b/services/proguard.flags
-@@ -164,6 +164,11 @@
+@@ -153,6 +153,9 @@
  -keep,allowoptimization,allowaccessmodification class org.lineageos.** { *; }
  -keep,allowoptimization,allowaccessmodification class vendor.lineage.** { *; }
-
+ 
 -# Optional ambient light policy lives in a separate system-server JAR.
 +# Optional device display policies live in a separate system-server JAR.
  -keep interface com.android.server.display.AmbientLightPolicy { *; }
  -keep class com.android.server.display.AmbientLightPolicy$** { *; }
-+-keep interface com.android.server.display.DeviceAmbientPolicy { *; }
-+-keep class com.android.server.display.DeviceAmbientPolicy$** { *; }
 +-keep interface com.android.server.display.DeviceBrightnessPolicy { *; }
 +-keep class com.android.server.display.DeviceBrightnessPolicy$** { *; }
 +-keep interface com.android.server.display.DeviceBrightnessRampPolicy { *; }
