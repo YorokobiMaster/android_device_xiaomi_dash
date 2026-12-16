@@ -2,21 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 
 DEVICE_PATH := device/xiaomi/dash
+HARDWARE_PATH ?= hardware/xiaomi/dash
 
 # Shared hardware implementation.
-DASH_HARDWARE_PATH ?= hardware/xiaomi/dash
-$(call inherit-product, $(DASH_HARDWARE_PATH)/dash.mk)
-$(call inherit-product, $(DASH_HARDWARE_PATH)/kernel/device.mk)
-$(call inherit-product, $(DASH_HARDWARE_PATH)/boot/device.mk)
+$(call inherit-product, $(HARDWARE_PATH)/dash.mk)
+$(call inherit-product, $(HARDWARE_PATH)/kernel/device.mk)
+$(call inherit-product, $(HARDWARE_PATH)/boot/device.mk)
 
 # Device features
 $(call inherit-product, $(DEVICE_PATH)/fod/fod.mk)
 $(call inherit-product, $(DEVICE_PATH)/display/brightness/brightness.mk)
 $(call inherit-product, $(DEVICE_PATH)/display/livedisplay/livedisplay.mk)
-$(call inherit-product, $(DASH_HARDWARE_PATH)/power/power.mk)
-$(call inherit-product, $(DASH_HARDWARE_PATH)/ims/ims.mk)
+$(call inherit-product, $(HARDWARE_PATH)/power/power.mk)
+$(call inherit-product, $(HARDWARE_PATH)/ims/ims.mk)
 
-$(call inherit-product, $(DASH_HARDWARE_PATH)/esim/esim.mk)
+$(call inherit-product, $(HARDWARE_PATH)/esim/esim.mk)
 PRODUCT_PACKAGES += OpenEUICC
 
 # Device-specific system_server startup list.
@@ -71,9 +71,7 @@ PRODUCT_BUILD_GENERIC_OTA_PACKAGE := true
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := \
     $(DEVICE_PATH)/framework_compatibility_matrix.xml
 
-PRODUCT_SOONG_NAMESPACES += \
-    $(DEVICE_PATH) \
-    vendor/xiaomi/dash
+PRODUCT_SOONG_NAMESPACES += $(DEVICE_PATH)
 
 # Properties
 $(call inherit-product, $(DEVICE_PATH)/configs/properties.mk)

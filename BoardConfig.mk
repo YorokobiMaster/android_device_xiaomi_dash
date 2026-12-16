@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 DEVICE_PATH := device/xiaomi/dash
+HARDWARE_PATH ?= hardware/xiaomi/dash
+KERNEL_WORKSPACE := kernel/platform/kernel-6.6
 
 # Architecture
 TARGET_ARCH := arm64
@@ -17,10 +19,9 @@ TARGET_BOARD_PLATFORM := mt6991
 TARGET_BOOTLOADER_BOARD_NAME := mt6991
 TARGET_NO_BOOTLOADER := true
 
-DASH_HARDWARE_PATH ?= hardware/xiaomi/dash
-DASH_KERNEL_WORKSPACE := kernel/platform/kernel-6.6
-include $(DASH_HARDWARE_PATH)/kernel/BoardConfig.mk
-include $(DASH_HARDWARE_PATH)/boot/BoardConfig.mk
+# Kernel and boot images
+include $(HARDWARE_PATH)/kernel/BoardConfig.mk
+include $(HARDWARE_PATH)/boot/BoardConfig.mk
 
 ifneq ($(wildcard vendor/lineage-priv/keys/avb.pk8),)
 BOARD_AVB_KEY_PATH := vendor/lineage-priv/keys/avb.pk8
@@ -28,10 +29,9 @@ BOARD_AVB_ALGORITHM := SHA256_RSA4096
 endif
 
 # Keep Lineage's native UAPI-only Kleaf target. Soong owns the kernel image.
-BOARD_USES_SOONG_KERNEL := true
-TARGET_KERNEL_SOURCE := $(DASH_KERNEL_WORKSPACE)/kernel_device_modules-6.6
+TARGET_KERNEL_SOURCE := $(KERNEL_WORKSPACE)/kernel_device_modules-6.6
 TARGET_KERNEL_PLATFORM_TARGET := kernel
-include $(DASH_KERNEL_WORKSPACE)/build/bazel_mgk_rules/android/config.mk
+include $(KERNEL_WORKSPACE)/build/bazel_mgk_rules/android/config.mk
 
 TARGET_SCREEN_DENSITY := 480
 
@@ -85,13 +85,13 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += \
     $(DEVICE_PATH)/sepolicy/system_ext/private
 
-include $(DASH_HARDWARE_PATH)/BoardConfig.mk
+include $(HARDWARE_PATH)/BoardConfig.mk
 
 include $(DEVICE_PATH)/display/brightness/BoardConfig.mk
 include $(DEVICE_PATH)/fod/BoardConfig.mk
-include $(DASH_HARDWARE_PATH)/power/BoardConfig.mk
-include $(DASH_HARDWARE_PATH)/ims/BoardConfig.mk
-include $(DASH_HARDWARE_PATH)/esim/BoardConfig.mk
+include $(HARDWARE_PATH)/power/BoardConfig.mk
+include $(HARDWARE_PATH)/ims/BoardConfig.mk
+include $(HARDWARE_PATH)/esim/BoardConfig.mk
 include $(DEVICE_PATH)/display/livedisplay/BoardConfig.mk
 
 # BoardConfig is loaded separately from product inheritance.
