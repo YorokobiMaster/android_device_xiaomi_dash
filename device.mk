@@ -89,6 +89,9 @@ $(call inherit-product, $(DEVICE_PATH)/configs/properties.mk)
 # Wi-Fi
 PRODUCT_PACKAGES += WifiConcurrencySettings
 
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.wifi.aware.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.hardware.wifi.aware.xml
+
 # Display
 PRODUCT_PACKAGES += \
     DashRefreshRate \
