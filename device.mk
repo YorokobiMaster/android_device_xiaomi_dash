@@ -16,6 +16,11 @@ $(call inherit-product, $(DEVICE_PATH)/display/livedisplay/livedisplay.mk)
 $(call inherit-product, $(HARDWARE_PATH)/power/power.mk)
 $(call inherit-product, $(HARDWARE_PATH)/ims/ims.mk)
 
+# AP-assisted IWLAN with the MediaTek IMS service.
+PRODUCT_PACKAGES += \
+    Iwlan \
+    QualifiedNetworksService
+
 $(call inherit-product, $(HARDWARE_PATH)/esim/esim.mk)
 PRODUCT_PACKAGES += OpenEUICC
 

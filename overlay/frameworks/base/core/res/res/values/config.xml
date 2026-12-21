@@ -8,6 +8,12 @@
     <bool name="config_telephony5gStandalone">true</bool>
     <bool name="config_telephony5gNonStandalone">true</bool>
 
+    <!-- AP-assisted IWLAN. CarrierConfig gates Wi-Fi calling per subscription. -->
+    <bool name="config_device_wfc_ims_available">true</bool>
+    <string name="config_wlan_data_service_package" translatable="false">com.google.android.iwlan</string>
+    <string name="config_wlan_network_service_package" translatable="false">com.google.android.iwlan</string>
+    <string name="config_qualified_networks_service_package" translatable="false">com.android.telephony.qns</string>
+
     <!-- SIM hot swap -->
     <bool name="config_hotswapCapable">true</bool>
 
