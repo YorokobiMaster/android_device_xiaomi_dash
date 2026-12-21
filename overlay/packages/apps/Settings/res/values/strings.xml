@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- WifiHotspotRepository groups single and bridged configurations under this option. -->
+    <string name="wifi_hotspot_speed_summary_2g_and_5g">Choose a band in Dual Wi‑Fi &amp; hotspot</string>
+    <string name="wifi_hotspot_speed_2g_5g">Supports 2.4 GHz and 5 GHz</string>
+    <string name="wifi_hotspot_speed_2g_5g_summary">To use one band or both, go to Network &amp; internet → Dual Wi‑Fi &amp; hotspot.</string>
+</resources>

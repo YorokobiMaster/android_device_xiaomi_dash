@@ -1,0 +1,19 @@
+// Copyright (C) 2026 YorokobiMaster
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_app {
+    name: "WifiConcurrencySettings",
+    srcs: ["src/**/*.java"],
+    static_libs: [
+        "SettingsLibCollapsingToolbarBaseActivity",
+        "SettingsLibSelectorWithWidgetPreference",
+        "SettingsLibSettingsTheme",
+    ],
+    sdk_version: "system_current",
+    certificate: "platform",
+    system_ext_specific: true,
+}

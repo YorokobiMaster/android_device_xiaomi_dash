@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="title">双 Wi‑Fi 与热点</string>
+    <string name="summary">设置 2.4 GHz 和 5 GHz 频段的使用方式</string>
+    <string name="dual_wifi">双 Wi‑Fi</string>
+    <string name="off">关闭</string>
+    <string name="same_network">仅限同一网络</string>
+    <string name="same_network_summary">系统可按需连接同一网络的另一个频段。</string>
+    <string name="any_network">允许不同网络</string>
+    <string name="any_network_summary">系统也可以按需在另一个频段连接不同的网络。</string>
+    <string name="hotspot">下次开启热点时使用的频段</string>
+    <string name="band_2g">仅 2.4 GHz</string>
+    <string name="band_5g">优先使用 5 GHz</string>
+    <string name="band_5g_summary">必要时可回退到 2.4 GHz。</string>
+    <string name="dual_band">2.4 GHz 和 5 GHz 双频</string>
+    <string name="dual_band_summary">开启 Wi‑Fi 时，热点可能只使用一个频段。</string>
+    <string name="unavailable">暂不可用</string>
+    <string name="save_error">无法保存设置</string>
+</resources>

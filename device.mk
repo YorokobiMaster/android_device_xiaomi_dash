@@ -86,6 +86,9 @@ PRODUCT_SOONG_NAMESPACES += $(DEVICE_PATH)
 # Properties
 $(call inherit-product, $(DEVICE_PATH)/configs/properties.mk)
 
+# Wi-Fi
+PRODUCT_PACKAGES += WifiConcurrencySettings
+
 # Display
 PRODUCT_PACKAGES += \
     DashRefreshRate \

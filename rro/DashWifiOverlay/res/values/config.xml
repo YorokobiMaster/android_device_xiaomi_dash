@@ -4,8 +4,8 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <!-- Expose the individual 2.4 GHz and 5 GHz hotspot choices in Settings. -->
-    <bool name="config_wifiBridgedSoftApSupported">false</bool>
+    <!-- Keep an explicit single-band choice when both bands become available. -->
+    <bool name="config_wifiSoftapUpgradeTetheredTo2g5gBridgedIfBandsAreSubset">false</bool>
 
     <!-- BatteryStats accounts Wi-Fi controller time against a single wall clock. -->
     <bool name="config_wifiLinkLayerAllRadiosStatsAggregationEnabled">false</bool>

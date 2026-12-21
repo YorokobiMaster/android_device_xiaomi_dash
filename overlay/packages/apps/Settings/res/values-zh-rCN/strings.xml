@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="wifi_hotspot_speed_summary_2g_and_5g">在“双 Wi‑Fi 与热点”中选择频段</string>
+    <string name="wifi_hotspot_speed_2g_5g">支持 2.4 GHz 和 5 GHz</string>
+    <string name="wifi_hotspot_speed_2g_5g_summary">前往“网络和互联网 → 双 Wi‑Fi 与热点”选择单频或双频。</string>
+</resources>
