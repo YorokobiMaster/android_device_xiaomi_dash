@@ -31,12 +31,155 @@ index 12d22ac..39cb91b 100644
  
    <java-symbol type="dimen" name="notification_min_height" />
  
+diff --git a/media/jni/android_media_MediaCodec.cpp b/media/jni/android_media_MediaCodec.cpp
+index 588e169..3bb4c56 100644
+--- a/media/jni/android_media_MediaCodec.cpp
++++ b/media/jni/android_media_MediaCodec.cpp
+@@ -49,6 +49,7 @@
+
+ #include <android_runtime/android_hardware_HardwareBuffer.h>
+
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+
+ #include <binder/MemoryDealer.h>
+@@ -68,6 +69,7 @@
+ #include <media/stagefright/foundation/ALooper.h>
+ #include <media/stagefright/foundation/AMessage.h>
+ #include <media/stagefright/foundation/AString.h>
++#include <media/stagefright/foundation/MediaDefs.h>
+ #include <media/stagefright/MediaErrors.h>
+ #include <media/stagefright/PersistentSurface.h>
+ #include <mediadrm/DrmUtils.h>
+@@ -374,24 +376,32 @@ status_t JMediaCodec::setCallback(jobject cb) {
+     return mCodec->setCallback(mCallbackNotification);
+ }
+
++sp<Surface> JMediaCodec::makeOutputSurface(const sp<Surface>& surface) const {
++    const auto output = mediaflagtools::surfaceToSurfaceType(surface);
++#if !COM_ANDROID_GRAPHICS_LIBGUI_FLAGS(WB_MEDIA_MIGRATION)
++    // An IGBP does not carry the BLAST layer handle needed by SF 31115.
++    // Keep the codec's independent producer connection, including on surface switches.
++    if (output && mDolbyVisionOutput) {
++        return sp<Surface>::make(output, true, surface->getSurfaceControlHandle());
++    }
++#endif
++    return mediaflagtools::surfaceTypeToSurface(output, true);
++}
++
+ status_t JMediaCodec::configure(
+         const sp<AMessage> &format,
+-        const sp<MediaSurfaceType> &surface,
++        const sp<Surface> &surface,
+         const sp<ICrypto> &crypto,
+         const sp<IDescrambler> &descrambler,
+         int flags) {
+-    sp<Surface> client;
+-    if (surface != NULL) {
+-        mSurfaceTextureClient = mediaflagtools::surfaceTypeToSurface(surface, true);
+-    } else {
+-        mSurfaceTextureClient.clear();
+-    }
+-
+     constexpr int32_t CONFIGURE_FLAG_ENCODE = 1;
+     AString mime;
+     CHECK(format->findString("mime", &mime));
+     mGraphicOutput = (mime.startsWithIgnoreCase("video/") || mime.startsWithIgnoreCase("image/"))
+             && !(flags & CONFIGURE_FLAG_ENCODE);
++    mDolbyVisionOutput = mGraphicOutput && mime.equalsIgnoreCase(MEDIA_MIMETYPE_VIDEO_DOLBY_VISION)
++            && base::GetProperty("ro.product.device", "") == "dash";
++    mSurfaceTextureClient = makeOutputSurface(surface);
+     mHasCryptoOrDescrambler = (crypto != nullptr) || (descrambler != nullptr);
+     mCrypto = crypto;
+
+@@ -399,11 +409,8 @@ status_t JMediaCodec::configure(
+             format, mSurfaceTextureClient, crypto, descrambler, flags);
+ }
+
+-status_t JMediaCodec::setSurface(const sp<MediaSurfaceType> &surface) {
+-    sp<Surface> client;
+-    if (surface != NULL) {
+-        client = mediaflagtools::surfaceTypeToSurface(surface, true);
+-    }
++status_t JMediaCodec::setSurface(const sp<Surface> &surface) {
++    sp<Surface> client = makeOutputSurface(surface);
+     status_t err = mCodec->setSurface(client);
+     if (err == OK) {
+         mSurfaceTextureClient = client;
+@@ -1851,12 +1858,10 @@ static void android_media_MediaCodec_native_configure(
+         return;
+     }
+
+-    sp<MediaSurfaceType> surface;
++    sp<Surface> surface;
+     if (jsurface != NULL) {
+-        sp<Surface> tempSurface(android_view_Surface_getSurface(env, jsurface));
+-        if (tempSurface != NULL) {
+-            surface = mediaflagtools::surfaceToSurfaceType(tempSurface);
+-        } else {
++        surface = android_view_Surface_getSurface(env, jsurface);
++        if (surface == nullptr) {
+             jniThrowException(
+                     env,
+                     "java/lang/IllegalArgumentException",
+@@ -1891,12 +1896,10 @@ static void android_media_MediaCodec_native_setSurface(
+         return;
+     }
+
+-    sp<MediaSurfaceType> surface;
++    sp<Surface> surface;
+     if (jsurface != NULL) {
+-        sp<Surface> tempSurface(android_view_Surface_getSurface(env, jsurface));
+-        if (tempSurface != NULL) {
+-            surface = mediaflagtools::surfaceToSurfaceType(tempSurface);
+-        } else {
++        surface = android_view_Surface_getSurface(env, jsurface);
++        if (surface == nullptr) {
+             jniThrowException(
+                     env,
+                     "java/lang/IllegalArgumentException",
+diff --git a/media/jni/android_media_MediaCodec.h b/media/jni/android_media_MediaCodec.h
+index e64ccbf..c443652 100644
+--- a/media/jni/android_media_MediaCodec.h
++++ b/media/jni/android_media_MediaCodec.h
+@@ -72,12 +72,12 @@ struct JMediaCodec : public AHandler {
+
+     status_t configure(
+             const sp<AMessage> &format,
+-            const sp<MediaSurfaceType> &surface,
++            const sp<Surface> &surface,
+             const sp<ICrypto> &crypto,
+             const sp<IDescrambler> &descrambler,
+             int flags);
+
+-    status_t setSurface(const sp<MediaSurfaceType> &surface);
++    status_t setSurface(const sp<Surface> &surface);
+
+     status_t detachOutputSurface();
+
+@@ -205,6 +205,8 @@ private:
+         kWhatFirstTunnelFrameReady,
+     };
+
++    sp<Surface> makeOutputSurface(const sp<Surface>& surface) const;
++
+     jclass mClass;
+     jweak mObject;
+     sp<Surface> mSurfaceTextureClient;
+@@ -213,6 +215,7 @@ private:
+     sp<MediaCodec> mCodec;
+     AString mNameAtCreation;
+     bool mGraphicOutput{false};
++    bool mDolbyVisionOutput{false};
+     bool mHasCryptoOrDescrambler{false};
+     std::once_flag mReleaseFlag;
+     std::once_flag mAsyncReleaseFlag;
 diff --git a/services/core/java/com/android/server/display/DeviceBrightnessPolicy.java b/services/core/java/com/android/server/display/DeviceBrightnessPolicy.java
 new file mode 100644
-index 0000000..2057b24
+index 0000000..8e1441f
 --- /dev/null
 +++ b/services/core/java/com/android/server/display/DeviceBrightnessPolicy.java
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,33 @@
 +/*
 + * Copyright (C) 2026 The Android Open Source Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -52,6 +195,10 @@ index 0000000..2057b24
 + * The constructor must not subscribe. onChanged requests a DPC evaluation on the display handler.
 + */
 +public interface DeviceBrightnessPolicy {
++    /** Visible playback is a request; the display HAL independently confirms activation. */
++    default void setDolbyVisionPlayback(boolean playing) {}
++    default boolean isDolbyVisionActive() { return false; }
++
 +    void update(boolean interactive, boolean automatic, float ambientLux,
 +            boolean hdrLayerPresent);
 +    Limits getLimits();
@@ -100,7 +247,7 @@ index 0000000..5388acb
 +            float currentLinearBrightness, float targetLinearBrightness);
 +}
 diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
-index 5a94e97..bf26f0c 100644
+index 5a94e97..b12f23d 100644
 --- a/services/core/java/com/android/server/display/DisplayPowerController.java
 +++ b/services/core/java/com/android/server/display/DisplayPowerController.java
 @@ -394,6 +394,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
@@ -147,24 +294,29 @@ index 5a94e97..bf26f0c 100644
          mPowerState = mInjector.getDisplayPowerState(mBlanker,
                  mColorFadeEnabled ? new ColorFade(mDisplayId) : null, mDisplayId, displayState);
  
-@@ -1230,6 +1260,55 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1230,6 +1260,60 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          }
      }
  
 +    private void updateDeviceBrightnessCaps(int state, float ambientLux) {
 +        if (!mDeviceBrightnessPolicyConfigured) return;
 +        DeviceBrightnessPolicy.Limits limits = DeviceBrightnessPolicy.Limits.UNAVAILABLE;
++        boolean dolbyVisionActive = false;
 +        if (mDeviceBrightnessPolicy != null) {
 +            try {
++                mDeviceBrightnessPolicy.setDolbyVisionPlayback(state == Display.STATE_ON
++                        && mBrightnessClamperController.isDolbyVisionLayerPresent());
 +                mDeviceBrightnessPolicy.update(state == Display.STATE_ON,
 +                        mAutomaticBrightnessStrategy.isAutoBrightnessEnabled(), ambientLux,
 +                        mBrightnessClamperController.isHdrLayerPresent());
 +                limits = mDeviceBrightnessPolicy.getLimits();
++                dolbyVisionActive = mDeviceBrightnessPolicy.isDolbyVisionActive();
 +            } catch (RuntimeException e) {
 +                Slog.e(mTag, "Device brightness policy failed; device caps unavailable", e);
 +                stopDeviceBrightnessPolicy();
 +            }
 +        }
++        mBrightnessClamperController.setDolbyVisionActive(dolbyVisionActive);
 +        float normal = mBrightnessRangeController.getNormalBrightnessMax();
 +        float thermal = deviceCapFromNits(limits.thermalMaxNits(), PowerManager.BRIGHTNESS_MAX);
 +        float sdr = deviceCapFromNits(limits.sdrMaxNits(), PowerManager.BRIGHTNESS_MAX);
@@ -203,7 +355,7 @@ index 5a94e97..bf26f0c 100644
      private void loadBrightnessRampRates() {
          mBrightnessRampRateFastDecrease = mDisplayDeviceConfig.getBrightnessRampFastDecrease();
          mBrightnessRampRateFastIncrease = mDisplayDeviceConfig.getBrightnessRampFastIncrease();
-@@ -1346,6 +1425,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1346,6 +1430,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          mDisplayPowerProximityStateController.cleanup();
          mBrightnessRangeController.stop();
          mBrightnessClamperController.stop();
@@ -211,7 +363,7 @@ index 5a94e97..bf26f0c 100644
          mDisplayBrightnessReporter.stop();
          mHandler.removeCallbacksAndMessages(null);
  
-@@ -1511,6 +1591,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1511,6 +1596,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          // Note throttling effectively changes the allowed brightness range, so, similarly to HBM,
          // we broadcast this change through setting.
          final float unthrottledBrightnessState = rawBrightnessState;
@@ -219,7 +371,7 @@ index 5a94e97..bf26f0c 100644
          DisplayBrightnessState clampedState = mBrightnessClamperController.clamp(
                  displayBrightnessState, mPowerRequest,
                  brightnessState, slowChange, /* displayState= */ state);
-@@ -1625,6 +1706,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1625,6 +1711,14 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                  mBrightnessReasonTemp.addModifier(BrightnessReason.MODIFIER_HDR);
              }
  
@@ -234,7 +386,7 @@ index 5a94e97..bf26f0c 100644
              // if doze or suspend state is requested, we want to finish brightnes animation fast
              // to allow state animation to start
              if (mPowerRequest.policy == POLICY_DOZE
-@@ -1675,7 +1764,17 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -1675,7 +1769,17 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                      } else {
                          rampSpeed = mBrightnessRampRateFastDecrease;
                      }
@@ -253,7 +405,7 @@ index 5a94e97..bf26f0c 100644
                  }
              }
  
-@@ -2261,14 +2360,23 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -2261,14 +2365,23 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
  
      private void animateScreenBrightness(float target, float sdrTarget, float rate,
              boolean ignoreAnimationLimits) {
@@ -279,7 +431,7 @@ index 5a94e97..bf26f0c 100644
              Trace.traceCounter(Trace.TRACE_TAG_POWER, "TargetScreenBrightness", (int) target);
  
              String propertyKey = "debug.tracing.screen_brightness";
-@@ -2733,6 +2841,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+@@ -2733,6 +2846,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
          if (mBrightnessClamperController != null) {
              mBrightnessClamperController.dump(ipw);
          }
@@ -501,10 +653,10 @@ index 1d8d082..171b101 100644
  
              if (shouldBeAnimating != mAwaitingCallback) {
 diff --git a/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java b/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
-index 48400a0..ed9fa63 100644
+index 48400a0..a847871 100644
 --- a/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
 +++ b/services/core/java/com/android/server/display/brightness/clamper/BrightnessClamperController.java
-@@ -93,6 +93,39 @@ public class BrightnessClamperController {
+@@ -93,6 +93,52 @@ public class BrightnessClamperController {
              };
  
      private volatile boolean mStarted = false;
@@ -532,6 +684,19 @@ index 48400a0..ed9fa63 100644
 +        return Math.min(mDeviceThermalCap, mDeviceHdrCap);
 +    }
 +
++    public boolean isDolbyVisionLayerPresent() {
++        return mModifiersAggregatedState.mDolbyVisionLayerPresent;
++    }
++
++    public void setDolbyVisionActive(boolean active) {
++        for (BrightnessStateModifier modifier : mModifiers) {
++            if (modifier instanceof HdrBrightnessModifier hdrModifier) {
++                hdrModifier.setDolbyVisionActive(active);
++                return;
++            }
++        }
++    }
++
 +    /** Raw SurfaceFlinger HDR-layer presence, independent of whether HDR boost is enabled. */
 +    public boolean isHdrLayerPresent() {
 +        for (BrightnessStateModifier modifier : mModifiers) {
@@ -544,7 +709,7 @@ index 48400a0..ed9fa63 100644
  
      public BrightnessClamperController(Handler handler,
              ClamperChangeListener clamperChangeListener, DisplayDeviceData data, Context context,
-@@ -183,6 +216,26 @@ public class BrightnessClamperController {
+@@ -183,6 +229,26 @@ public class BrightnessClamperController {
              mModifiers.get(i).apply(request, builder);
          }
  
@@ -571,7 +736,7 @@ index 48400a0..ed9fa63 100644
          return builder.build();
      }
  
-@@ -199,6 +252,8 @@ public class BrightnessClamperController {
+@@ -199,6 +265,8 @@ public class BrightnessClamperController {
      public void dump(PrintWriter writer) {
          writer.println("BrightnessClamperController:");
          IndentingPrintWriter ipw = new IndentingPrintWriter(writer, "    ");
@@ -580,7 +745,7 @@ index 48400a0..ed9fa63 100644
          mLightSensorController.dump(ipw);
          mModifiers.forEach(modifier -> modifier.dump(ipw));
      }
-@@ -237,6 +292,17 @@ public class BrightnessClamperController {
+@@ -237,6 +305,17 @@ public class BrightnessClamperController {
      private void recalculateModifiersState() {
          ModifiersAggregatedState newAggregatedState = new ModifiersAggregatedState();
          mStatefulModifiers.forEach((modifier) -> modifier.applyStateChange(newAggregatedState));
@@ -598,26 +763,225 @@ index 48400a0..ed9fa63 100644
  
          if (needToNotifyExternalListener(mModifiersAggregatedState, newAggregatedState)) {
              mClamperChangeListenerExternal.onChanged();
+@@ -246,7 +325,8 @@ public class BrightnessClamperController {
+
+     private boolean needToNotifyExternalListener(ModifiersAggregatedState state1,
+             ModifiersAggregatedState state2) {
+-        return !BrightnessSynchronizer.floatEquals(state1.mMaxDesiredHdrRatio,
++        return state1.mDolbyVisionLayerPresent != state2.mDolbyVisionLayerPresent
++                || !BrightnessSynchronizer.floatEquals(state1.mMaxDesiredHdrRatio,
+                 state2.mMaxDesiredHdrRatio)
+                 || !BrightnessSynchronizer.floatEquals(state1.mMaxHdrBrightness,
+                 state2.mMaxHdrBrightness)
+@@ -536,6 +616,7 @@ public class BrightnessClamperController {
+      * adjustment is needed
+      */
+     public static class ModifiersAggregatedState {
++        boolean mDolbyVisionLayerPresent;
+         float mMaxDesiredHdrRatio = HdrBrightnessModifier.DEFAULT_MAX_HDR_SDR_RATIO;
+         float mMaxHdrBrightness = PowerManager.BRIGHTNESS_MAX;
+         @Nullable
 diff --git a/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java b/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
-index 180abc6..2c0d15f 100644
+index 180abc6..fedc4cc 100644
 --- a/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
 +++ b/services/core/java/com/android/server/display/brightness/clamper/HdrBrightnessModifier.java
-@@ -301,6 +301,10 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+@@ -55,17 +55,19 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+
+     static final float DEFAULT_MAX_HDR_SDR_RATIO = 1.0f;
+     private static final float DEFAULT_HDR_LAYER_SIZE = -1.0f;
++    // HdrLayerInfoReporter: visible vendor DV output, including already-mapped SDR buffers.
++    private static final int FLAG_DOLBY_VISION = 1 << 16;
+
+     private final SurfaceControlHdrLayerInfoListener mHdrListener =
+             new SurfaceControlHdrLayerInfoListener() {
+                 @Override
+                 public void onHdrInfoChanged(IBinder displayToken, int numberOfHdrLayers, int maxW,
+                         int maxH, int flags, float maxDesiredHdrSdrRatio) {
+-                    boolean hdrLayerPresent = numberOfHdrLayers > 0;
+-                    mHandler.post(() -> HdrBrightnessModifier.this.onHdrInfoChanged(
+-                            hdrLayerPresent ? (float) (maxW * maxH) : DEFAULT_HDR_LAYER_SIZE,
+-                            hdrLayerPresent ? Math.max(maxDesiredHdrSdrRatio,
+-                                    DEFAULT_MAX_HDR_SDR_RATIO) : DEFAULT_MAX_HDR_SDR_RATIO));
++                    mHandler.post(() -> {
++                        if (displayToken != mRegisteredDisplayToken) return;
++                        HdrBrightnessModifier.this.onHdrInfoChanged(numberOfHdrLayers > 0,
++                                (float) maxW * maxH, flags, maxDesiredHdrSdrRatio);
++                    });
+                 }
+             };
+     private final PluginManager.PluginChangeListener<HdrBoostOverride> mHdrOverrideListener =
+@@ -94,6 +96,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+
+     private float mMaxDesiredHdrRatio = DEFAULT_MAX_HDR_SDR_RATIO;
+     private float mHdrLayerSize = DEFAULT_HDR_LAYER_SIZE;
++    private float mDolbyVisionLayerSize = DEFAULT_HDR_LAYER_SIZE;
++    private boolean mDolbyVisionActive;
+
+     private float mAmbientLux = INVALID_LUX;
+
+@@ -149,6 +153,10 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         if (mMode == Mode.NO_HDR) {
+             return;
+         }
++        if (!isHdrLayerPresent() && (request.lowPowerMode
++                || request.policy != DisplayManagerInternal.DisplayPowerRequest.POLICY_BRIGHT)) {
++            return;
++        }
+         if (mMode == Mode.OVERRIDE_HDR && mHdrBoostOverride != null) {
+             float hdrBrightness = mDisplayDeviceConfig.getHdrBrightnessFromSdr(
+                     stateBuilder.getBrightness(), mHdrBoostOverride.sdrHdrRatio());
+@@ -161,7 +169,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+             mTransitionRate = CUSTOM_ANIMATION_RATE_NOT_SET;
+         } else if (isNbmOrHbmHdr()) {
+             float hdrBrightness = mDisplayDeviceConfig.getHdrBrightnessFromSdr(
+-                    stateBuilder.getBrightness(), mMaxDesiredHdrRatio, getRatioScaleFactor(),
++                    stateBuilder.getBrightness(), desiredHdrRatio(), getRatioScaleFactor(),
+                     mHdrBrightnessData.sdrToHdrRatioSpline);
+             float maxBrightness = getMaxBrightness(mMode, mMaxBrightness, mHdrBrightnessData);
+             hdrBrightness = Math.min(hdrBrightness, maxBrightness);
+@@ -181,6 +189,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         pw.println("  mScreenSize=" + mScreenSize);
+         pw.println("  mMaxDesiredHdrRatio=" + mMaxDesiredHdrRatio);
+         pw.println("  mHdrLayerSize=" + mHdrLayerSize);
++        pw.println("  mDolbyVisionLayerSize=" + mDolbyVisionLayerSize);
++        pw.println("  mDolbyVisionActive=" + mDolbyVisionActive);
+         pw.println("  mAmbientLux=" + mAmbientLux);
+         pw.println("  mLowPowerMode=" + mLowPowerMode);
+         pw.println("  mMode=" + mMode);
+@@ -235,6 +245,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+     public void onDisplayChanged(BrightnessClamperController.DisplayDeviceData displayData) {
+         mDisplayDeviceConfig = displayData.mDisplayDeviceConfig;
+         mScreenSize = (float) displayData.mWidth * displayData.mHeight;
++        boolean wasPlaying = isDolbyVisionLayerPresent();
+         HdrBrightnessData data = mDisplayDeviceConfig.getHdrBrightnessData();
+         if (data == null) {
+             unregisterHdrListener();
+@@ -254,6 +265,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         Mode newMode = recalculateMode(data, mHdrBoostOverride);
+         // mode changed, or mode was HDR  and HdrBrightnessData changed
+         boolean needToNotifyChange = mMode != newMode
++                || wasPlaying != isDolbyVisionLayerPresent()
+                 || (isNbmOrHbmHdr() && data != mHdrBrightnessData);
+         mMode = newMode;
+         mHdrBrightnessData = data;
+@@ -270,11 +282,12 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+     @Override
+     public void applyStateChange(
+             BrightnessClamperController.ModifiersAggregatedState aggregatedState) {
++        aggregatedState.mDolbyVisionLayerPresent = isDolbyVisionLayerPresent();
+         if (mMode == Mode.OVERRIDE_HDR && mHdrBoostOverride != null) {
+             aggregatedState.mMaxDesiredHdrRatio = mHdrBoostOverride.sdrHdrRatio();
+             aggregatedState.mMaxHdrBrightness = mHdrBoostOverride.maxHdrBrightness();
+         } else if (isNbmOrHbmHdr() && mHdrBrightnessData != null) {
+-            aggregatedState.mMaxDesiredHdrRatio = mMaxDesiredHdrRatio;
++            aggregatedState.mMaxDesiredHdrRatio = desiredHdrRatio();
+             aggregatedState.mSdrHdrRatioSpline = mHdrBrightnessData.sdrToHdrRatioSpline;
+             aggregatedState.mMaxHdrBrightness = getMaxBrightness(
+                     mMode, mMaxBrightness, mHdrBrightnessData);
+@@ -301,6 +314,31 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
          return mHdrBrightnessData != null && !mHdrBrightnessData.maxBrightnessLimits.isEmpty();
      }
- 
+
 +    boolean isHdrLayerPresent() {
 +        return mHdrLayerSize != DEFAULT_HDR_LAYER_SIZE;
++    }
++
++    private boolean isDolbyVisionLayerPresent() {
++        return mDolbyVisionLayerSize != DEFAULT_HDR_LAYER_SIZE;
++    }
++
++    void setDolbyVisionActive(boolean active) {
++        if (mDolbyVisionActive == active) return;
++        mDolbyVisionActive = active;
++        Mode mode = recalculateMode(mHdrBrightnessData, mHdrBoostOverride);
++        if (mMode != mode) {
++            mMode = mode;
++            mTransitionRate = CUSTOM_ANIMATION_RATE_NOT_SET;
++            mClamperChangeListener.onChanged();
++        }
++    }
++
++    private float desiredHdrRatio() {
++        // PQ/HLG headroom belongs to SF. Only mapped DV lacks an HDR ratio.
++        return !isHdrLayerPresent() && mDolbyVisionActive && mHdrBrightnessData != null
++                ? mHdrBrightnessData.highestHdrSdrRatio : mMaxDesiredHdrRatio;
 +    }
 +
      private void scheduleMaxBrightnessUpdate(float desiredMaxBrightness, HdrBrightnessData data) {
          if (mMaxBrightness == desiredMaxBrightness) {
              mPendingMaxBrightness = mMaxBrightness;
+@@ -332,8 +370,9 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+         if (data == null) {
+             return Mode.NO_HDR;
+         }
+-        // no HDR layer present
+-        if (mHdrLayerSize == DEFAULT_HDR_LAYER_SIZE) {
++        float layerSize = !isHdrLayerPresent() && mDolbyVisionActive
++                ? mDolbyVisionLayerSize : mHdrLayerSize;
++        if (layerSize == DEFAULT_HDR_LAYER_SIZE) {
+             return Mode.NO_HDR;
+         }
+         // low power mode and not allowed in low power mode
+@@ -341,7 +380,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+             return Mode.NO_HDR;
+         }
+         // HDR layer < minHdr % for Nbm
+-        if (mHdrLayerSize < mScreenSize * data.minimumHdrPercentOfScreenForNbm) {
++        if (layerSize < mScreenSize * data.minimumHdrPercentOfScreenForNbm) {
+             return Mode.NO_HDR;
+         }
+         // HDR brightness boost disabled from settings
+@@ -357,7 +396,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+             return Mode.OVERRIDE_HDR;
+         }
+         // HDR layer < minHdr % for Hbm, and HDR layer >= that minHdr % for Nbm
+-        if (mHdrLayerSize < mScreenSize * data.minimumHdrPercentOfScreenForHbm) {
++        if (layerSize < mScreenSize * data.minimumHdrPercentOfScreenForHbm) {
+             return Mode.NBM_HDR;
+         }
+         // HDR layer > that minHdr % for Hbm
+@@ -397,15 +436,20 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+     }
+
+     // Called in DisplayControllerHandler
+-    private void onHdrInfoChanged(float hdrLayerSize, float maxDesiredHdrSdrRatio) {
+-        mHdrLayerSize = hdrLayerSize;
++    private void onHdrInfoChanged(boolean hdrPresent, float area, int flags, float ratio) {
++        boolean wasPlaying = isDolbyVisionLayerPresent();
++        float oldRatio = desiredHdrRatio();
++        mHdrLayerSize = hdrPresent ? area : DEFAULT_HDR_LAYER_SIZE;
++        mDolbyVisionLayerSize = (flags & FLAG_DOLBY_VISION) != 0
++                ? area : DEFAULT_HDR_LAYER_SIZE;
++        mMaxDesiredHdrRatio = hdrPresent ? Math.max(ratio, DEFAULT_MAX_HDR_SDR_RATIO)
++                : DEFAULT_MAX_HDR_SDR_RATIO;
+         Mode newMode = recalculateMode(mHdrBrightnessData, mHdrBoostOverride);
+-        // mode changed, or mode was HDR  and maxDesiredHdrRatio changed
+-        boolean needToNotifyChange = mMode != newMode
+-                || (isNbmOrHbmHdr()
+-                && !BrightnessSynchronizer.floatEquals(mMaxDesiredHdrRatio, maxDesiredHdrSdrRatio));
++        // Playback edges must reach DPC even while waiting for the HAL confirmation.
++        boolean needToNotifyChange = wasPlaying != isDolbyVisionLayerPresent()
++                || mMode != newMode || (isNbmOrHbmHdr()
++                && !BrightnessSynchronizer.floatEquals(oldRatio, desiredHdrRatio()));
+         mMode = newMode;
+-        mMaxDesiredHdrRatio = maxDesiredHdrSdrRatio;
+         if (needToNotifyChange) {
+             mTransitionRate = CUSTOM_ANIMATION_RATE_NOT_SET;
+             mClamperChangeListener.onChanged();
+@@ -430,6 +474,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
+             mInjector.unregisterHdrListener(mHdrListener, mRegisteredDisplayToken);
+             mRegisteredDisplayToken = null;
+             mHdrLayerSize = DEFAULT_HDR_LAYER_SIZE;
++            mDolbyVisionLayerSize = DEFAULT_HDR_LAYER_SIZE;
++            mDolbyVisionActive = false;
+         }
+     }
+
 diff --git a/services/proguard.flags b/services/proguard.flags
-index 7e0f80b..de89dd1 100644
+index 5b64412..cec795f 100644
 --- a/services/proguard.flags
 +++ b/services/proguard.flags
-@@ -153,6 +153,9 @@
+@@ -164,6 +164,9 @@
  -keep,allowoptimization,allowaccessmodification class org.lineageos.** { *; }
  -keep,allowoptimization,allowaccessmodification class vendor.lineage.** { *; }
  

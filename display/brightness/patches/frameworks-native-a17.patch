@@ -1,0 +1,269 @@
+diff --git a/services/surfaceflinger/CompositionEngine/include/compositionengine/LayerFECompositionState.h b/services/surfaceflinger/CompositionEngine/include/compositionengine/LayerFECompositionState.h
+index 1e4a318..2578f3c 100644
+--- a/services/surfaceflinger/CompositionEngine/include/compositionengine/LayerFECompositionState.h
++++ b/services/surfaceflinger/CompositionEngine/include/compositionengine/LayerFECompositionState.h
+@@ -26,6 +26,7 @@
+ #include <gui/HdrMetadata.h>
+ #include <math/mat4.h>
+ #include <ui/BlurRegion.h>
++#include <ui/DisplayId.h>
+ #include <ui/FloatRect.h>
+ #include <ui/LayerStack.h>
+ #include <ui/PictureProfileHandle.h>
+@@ -236,6 +237,7 @@ struct LayerFECompositionState {
+
+     // The dimming flag
+     bool dimmingEnabled{true};
++    ftl::Optional<DisplayId> dolbyVisionDisplay;
+
+     float currentHdrSdrRatio = 1.f;
+     float desiredHdrSdrRatio = 0.f;
+diff --git a/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp b/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
+index 4c74965..789b1f4 100644
+--- a/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
+@@ -606,7 +606,9 @@ void OutputLayer::updateCompositionState(
+     // boosted or dimmed.
+     // If the layer explicitly requests to disable dimming, then don't dim either.
+     if (getOutput().getState().displayBrightnessNits == getOutput().getState().sdrWhitePointNits ||
+-        getOutput().getState().displayBrightnessNits <= 0.f || !layerFEState->dimmingEnabled) {
++        getOutput().getState().displayBrightnessNits <= 0.f || !layerFEState->dimmingEnabled ||
++        (layerFEState->dolbyVisionDisplay && hdrRenderType == HdrRenderType::SDR &&
++         layerFEState->dolbyVisionDisplay == getOutput().getDisplayId())) {
+         state.dimmingRatio = 1.f;
+         state.whitePointNits = getOutput().getState().displayBrightnessNits;
+     } else if (hdrRenderType == HdrRenderType::GENERIC_HDR) {
+diff --git a/services/surfaceflinger/DisplayDevice.cpp b/services/surfaceflinger/DisplayDevice.cpp
+index b7a2e25..3b60e4d 100644
+--- a/services/surfaceflinger/DisplayDevice.cpp
++++ b/services/surfaceflinger/DisplayDevice.cpp
+@@ -22,6 +22,8 @@
+
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+
++#include <algorithm>
++#include <android-base/properties.h>
+ #include <common/trace.h>
+ #include <compositionengine/CompositionEngine.h>
+ #include <compositionengine/DisplayColorProfile.h>
+@@ -369,6 +371,12 @@ bool DisplayDevice::hasHLGSupport() const {
+     return mCompositionDisplay->getDisplayColorProfile()->hasHLGSupport();
+ }
+
++bool DisplayDevice::usesVendorDolbyVision() {
++    // The spelling is part of the Xiaomi vendor property contract.
++    static const bool dash = base::GetProperty("ro.product.device", "") == "dash";
++    return dash && base::GetBoolProperty("debug.config.media.video.dolby_vision_suports", false);
++}
++
+ bool DisplayDevice::hasDolbyVisionSupport() const {
+     return mCompositionDisplay->getDisplayColorProfile()->hasDolbyVisionSupport();
+ }
+@@ -387,6 +395,11 @@ HdrCapabilities DisplayDevice::getHdrCapabilities() const {
+     std::vector<ui::Hdr> hdrTypes = capabilities.getSupportedHdrTypes();
+     if (!mOverrideHdrTypes.empty()) {
+         hdrTypes = mOverrideHdrTypes;
++    } else if (isPrimary() && isPhysical() && usesVendorDolbyVision() &&
++               std::find(hdrTypes.begin(), hdrTypes.end(), ui::Hdr::HDR10) != hdrTypes.end() &&
++               std::find(hdrTypes.begin(), hdrTypes.end(), ui::Hdr::DOLBY_VISION) == hdrTypes.end()) {
++        // The decoder processes RPU metadata; do not advertise a new HWC color mode.
++        hdrTypes.push_back(ui::Hdr::DOLBY_VISION);
+     }
+     return HdrCapabilities(hdrTypes, capabilities.getDesiredMaxLuminance(),
+                            capabilities.getDesiredMaxAverageLuminance(),
+diff --git a/services/surfaceflinger/DisplayDevice.h b/services/surfaceflinger/DisplayDevice.h
+index 805635e..f481552 100644
+--- a/services/surfaceflinger/DisplayDevice.h
++++ b/services/surfaceflinger/DisplayDevice.h
+@@ -177,6 +177,7 @@ public:
+     bool hasHDR10Support() const;
+     bool hasHLGSupport() const;
+     bool hasDolbyVisionSupport() const;
++    static bool usesVendorDolbyVision();
+
+     void overrideHdrTypes(const std::vector<ui::Hdr>& hdrTypes);
+
+diff --git a/services/surfaceflinger/HdrLayerInfoReporter.h b/services/surfaceflinger/HdrLayerInfoReporter.h
+index 758b111..498c334 100644
+--- a/services/surfaceflinger/HdrLayerInfoReporter.h
++++ b/services/surfaceflinger/HdrLayerInfoReporter.h
+@@ -55,6 +55,17 @@ public:
+
+         bool operator!=(const HdrLayerInfo& other) const { return !(*this == other); }
+
++        // Mapped DV has SDR transfer. Preserve real HDR counts and headroom;
++        // only supply fallback dimensions in the absence of native HDR layers.
++        void noteDolbyVision(int32_t width, int32_t height) {
++            constexpr int32_t kDolbyVision = 1 << 16;
++            flags |= kDolbyVision;
++            if (!numberOfHdrLayers && width * height > maxW * maxH) {
++                maxW = width;
++                maxH = height;
++            }
++        }
++
+         void mergeDesiredRatio(float update) {
+             maxDesiredHdrSdrRatio = std::max(maxDesiredHdrSdrRatio, update);
+         }
+diff --git a/services/surfaceflinger/Layer.h b/services/surfaceflinger/Layer.h
+index 90b5538..b833c34 100644
+--- a/services/surfaceflinger/Layer.h
++++ b/services/surfaceflinger/Layer.h
+@@ -367,6 +367,13 @@ public:
+
+     virtual uid_t getOwnerUid() const { return mOwnerUid; }
+
++    // Main thread only. A reused Surface must not inherit the old decoder's DV mode.
++    uint32_t mDolbyVisionGeneration = 0;
++    bool isDolbyVisionBuffer(const sp<GraphicBuffer>& buffer) const {
++        return mDolbyVisionGeneration && buffer &&
++                buffer->getGenerationNumber() == mDolbyVisionGeneration;
++    }
++
+     // Used to check if mUsedVsyncIdForRefreshRateSelection should be expired when it stop updating.
+     nsecs_t mMaxTimeForUseVsyncId = 0;
+     // True when DrawState.useVsyncIdForRefreshRateSelection previously set to true during updating
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 9128394..ee22622 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -3674,6 +3674,16 @@ void SurfaceFlinger::prepareLayersForComposition(
+     setVisibleRegionDirtyIfNeeded(refreshArgs);
+
+     for (auto& [layer, layerFE] : layers) {
++        auto& snapshot = *layerFE->mSnapshot;
++        const bool dv = layer->isDolbyVisionBuffer(snapshot.buffer);
++        if (dv != snapshot.dolbyVisionDisplay.has_value()) {
++            mHdrLayerInfoChanged = true;
++        }
++        if (dv) {
++            snapshot.dolbyVisionDisplay.emplace(mFrontInternalDisplayId.load());
++        } else {
++            snapshot.dolbyVisionDisplay.reset();
++        }
+         layer->onPreComposition(refreshArgs.refreshStartTime);
+         attachReleaseFenceFutureToLayer(layer, layerFE,
+                                         layerFE->mSnapshot->outputFilter.layerStack);
+@@ -3952,13 +3962,21 @@ void SurfaceFlinger::onCompositionPresented(PhysicalDisplayId pacesetterId,
+
+                 auto updateInfoFn = [&](compositionengine::Display* compositionDisplay,
+                                         const frontend::LayerSnapshot& snapshot,
+-                                        const sp<LayerFE>& layerFe) {
++                                        const sp<LayerFE>& layerFe, bool dolbyVision) {
+                     if (snapshot.isVisible &&
+                         compositionDisplay->includesLayer(snapshot.outputFilter)) {
+-                        if (isHdrLayer(snapshot)) {
++                        const bool nativeHdr = isHdrLayer(snapshot);
++                        if (nativeHdr || dolbyVision) {
+                             const auto* outputLayer =
+                                     compositionDisplay->getOutputLayerForLayer(layerFe);
+                             if (outputLayer) {
++                                const auto displayFrame = outputLayer->getState().displayFrame;
++                                if (dolbyVision &&
++                                    compositionDisplay->getId() == mFrontInternalDisplayId) {
++                                    info.noteDolbyVision(displayFrame.width(),
++                                                         displayFrame.height());
++                                }
++                                if (!nativeHdr) return;
+                                 const float desiredHdrSdrRatio = snapshot.desiredHdrSdrRatio < 1.f
+                                         ? std::numeric_limits<float>::infinity()
+                                         : snapshot.desiredHdrSdrRatio;
+@@ -3970,7 +3988,6 @@ void SurfaceFlinger::onCompositionPresented(PhysicalDisplayId pacesetterId,
+
+                                 info.mergeDesiredRatio(desiredRatio);
+                                 info.numberOfHdrLayers++;
+-                                const auto displayFrame = outputLayer->getState().displayFrame;
+                                 const int32_t area = displayFrame.width() * displayFrame.height();
+                                 if (area > maxArea) {
+                                     maxArea = area;
+@@ -3994,7 +4011,8 @@ void SurfaceFlinger::onCompositionPresented(PhysicalDisplayId pacesetterId,
+                             sp<LayerFE> layerFe =
+                                     legacyLayer->getCompositionEngineLayerFE(snapshot->path);
+
+-                            updateInfoFn(compositionDisplay, *snapshot, layerFe);
++                            updateInfoFn(compositionDisplay, *snapshot, layerFe,
++                                         legacyLayer->isDolbyVisionBuffer(snapshot->buffer));
+                         });
+                 listener->dispatchHdrLayerInfo(info);
+             }
+@@ -7492,6 +7510,38 @@ status_t SurfaceFlinger::CheckTransactCodeCredentials(uint32_t code) {
+
+ status_t SurfaceFlinger::onTransact(uint32_t code, const Parcel& data, Parcel* reply,
+                                     uint32_t flags) {
++    constexpr uint32_t kSetVideoPlayback = 31115;
++    if (code == kSetVideoPlayback) {
++        if (!DisplayDevice::usesVendorDolbyVision()) return UNKNOWN_TRANSACTION;
++        CHECK_INTERFACE(ISurfaceComposer, data, reply);
++        // Stock (type=1, playing) plus a layer capability and producer generation.
++        // Never accept an unscoped request to change the entire display.
++        int32_t type, playing;
++        uint32_t generation;
++        sp<IBinder> handle;
++        if (data.readInt32(&type) != OK || type != 1 || data.readInt32(&playing) != OK ||
++            (playing != 0 && playing != 1) || data.readStrongBinder(&handle) != OK ||
++            data.readUint32(&generation) != OK || !generation || data.dataAvail() != 0) {
++            return BAD_VALUE;
++        }
++        auto layer = LayerHandle::getLayer(handle);
++        const auto* ipc = IPCThreadState::self();
++        const uid_t uid = ipc->getCallingUid();
++        if (!layer || (layer->getOwnerUid() != uid && uid != AID_MEDIA) ||
++            (generation >> 10) != static_cast<uint32_t>(ipc->getCallingPid())) {
++            return PERMISSION_DENIED;
++        }
++        static_cast<void>(mScheduler->schedule([this, layer, generation, playing]()
++                                                        FTL_FAKE_GUARD(kMainThreadContext) {
++            auto& current = layer->mDolbyVisionGeneration;
++            if (playing ? current == generation : current != generation) return;
++            current = playing ? generation : 0;
++            mHdrLayerInfoChanged = true;
++            scheduleComposite(FrameHint::kNone);
++        }));
++        return OK;
++    }
++
+     if (const status_t error = CheckTransactCodeCredentials(code); error != OK) {
+         return error;
+     }
+@@ -11040,7 +11090,9 @@ void SurfaceFlinger::updateHdrInfos(
+                 auto& legacyLayer = it->second;
+                 sp<LayerFE> layerFe = legacyLayer->getCompositionEngineLayerFE(snapshot->path);
+
+-                if (snapshot->isVisible && isHdrLayer(*snapshot)) {
++                const bool nativeHdr = isHdrLayer(*snapshot);
++                const bool dolbyVision = legacyLayer->isDolbyVisionBuffer(snapshot->buffer);
++                if (snapshot->isVisible && (nativeHdr || dolbyVision)) {
+                     const auto& allDisplays = FTL_FAKE_GUARD(mStateLock, mDisplays);
+                     if (allDisplays.size() > 1) {
+                         for (const auto& [_, display] : allDisplays) {
+@@ -11089,7 +11141,8 @@ void SurfaceFlinger::updateHdrInfos(
+                         hdrInfo.hdrAllowed = hdrAllowed;
+
+                         if (!hdrAllowed) {
+-                            if (hdrInfo.layerInfo.numberOfHdrLayers > 0) {
++                            if (hdrInfo.layerInfo.numberOfHdrLayers > 0 ||
++                                hdrInfo.layerInfo.flags) {
+                                 hdrInfo.layerInfo = HdrLayerInfoReporter::HdrLayerInfo{};
+                                 hdrInfo.maxArea = 0;
+                             }
+@@ -11105,6 +11158,12 @@ void SurfaceFlinger::updateHdrInfos(
+                             continue;
+                         }
+
++                        const auto displayFrame = outputLayer->getState().displayFrame;
++                        if (dolbyVision && display->getId() == mFrontInternalDisplayId) {
++                            hdrInfo.layerInfo.noteDolbyVision(displayFrame.width(),
++                                                             displayFrame.height());
++                        }
++                        if (!nativeHdr) continue;
+                         const float desiredHdrSdrRatio = snapshot->desiredHdrSdrRatio < 1.f
+                                 ? std::numeric_limits<float>::infinity()
+                                 : snapshot->desiredHdrSdrRatio;
+@@ -11116,7 +11175,6 @@ void SurfaceFlinger::updateHdrInfos(
+
+                         hdrInfo.layerInfo.mergeDesiredRatio(desiredRatio);
+                         hdrInfo.layerInfo.numberOfHdrLayers++;
+-                        const auto displayFrame = outputLayer->getState().displayFrame;
+                         const int32_t area = displayFrame.width() * displayFrame.height();
+                         if (area > hdrInfo.maxArea) {
+                             hdrInfo.maxArea = area;

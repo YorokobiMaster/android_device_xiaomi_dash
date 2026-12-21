@@ -1,0 +1,140 @@
+diff --git a/media/libstagefright/MediaCodec.cpp b/media/libstagefright/MediaCodec.cpp
+index ccd7790..6b4d709 100644
+--- a/media/libstagefright/MediaCodec.cpp
++++ b/media/libstagefright/MediaCodec.cpp
+@@ -46,10 +46,12 @@
+ #include <android/binder_ibinder.h>
+ #include <android/binder_manager.h>
+ #include <android/dlext.h>
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <binder/IMemory.h>
+ #include <binder/IServiceManager.h>
+ #include <binder/MemoryDealer.h>
++#include <binder/Parcel.h>
+ #include <bionic/dlext_namespaces.h>
+ #include <com_android_graphics_libgui_flags.h>
+ #include <cutils/properties.h>
+@@ -2352,6 +2354,7 @@ void MediaCodec::processRenderedFrames(const sp<AMessage> &msg) {
+             // Tunneled frames use INT64_MAX to indicate end-of-stream, so don't report it as a
+             // rendered frame.
+             if (!mTunneled || mediaTimeUs != INT64_MAX) {
++                if (mTunneled) setDolbyVisionPlayback(true);
+                 FreezeEvent freezeEvent;
+                 JudderEvent judderEvent;
+                 mVideoRenderQualityTracker.onFrameRendered(mediaTimeUs, renderTimeNs, &freezeEvent,
+@@ -4910,6 +4913,19 @@ void MediaCodec::onMessageReceived(const sp<AMessage> &msg) {
+                     CHECK(msg->findMessage("input-format", &mInputFormat));
+                     CHECK(msg->findMessage("output-format", &mOutputFormat));
+
++                    // A base-layer HEVC fallback does not run the vendor DV processor.
++                    AString inputMime;
++                    if (!(mFlags & kFlagIsEncoder)
++                            && (mComponentName.equalsIgnoreCase("c2.dolby.decoder.hevc")
++                                || mComponentName.equalsIgnoreCase("c2.dolby.decoder.hevc.secure"))
++                            && mInputFormat->findString("mime", &inputMime)
++                            && inputMime.equalsIgnoreCase(MEDIA_MIMETYPE_VIDEO_DOLBY_VISION)
++                            && base::GetProperty("ro.product.device", "") == "dash"
++                            && base::GetBoolProperty(
++                                    "debug.config.media.video.dolby_vision_suports", false)) {
++                        mFlags |= kFlagDolbyVisionDecoder;
++                    }
++
+                     // limit to confirming the opt-in behavior to minimize any behavioral change
+                     if (mSurface != nullptr && !mAllowFrameDroppingBySurface) {
+                         // signal frame dropping mode in the input format as this may also be
+@@ -6975,6 +6991,7 @@ status_t MediaCodec::queueCSDInputBuffer(size_t bufferIndex) {
+ }
+
+ void MediaCodec::setState(State newState) {
++    if (newState != STARTED) setDolbyVisionPlayback(false);
+     if (newState == INITIALIZED || newState == UNINITIALIZED) {
+         delete mSoftRenderer;
+         mSoftRenderer = NULL;
+@@ -6996,6 +7013,7 @@ void MediaCodec::setState(State newState) {
+         mFlags &= ~kFlagOutputFormatChanged;
+         mFlags &= ~kFlagOutputBuffersChanged;
+         mFlags &= ~kFlagStickyError;
++        mFlags &= ~kFlagDolbyVisionDecoder;
+         mFlags &= ~kFlagIsEncoder;
+         mFlags &= ~kFlagIsAsync;
+         mStickyError = OK;
+@@ -7594,6 +7612,7 @@ status_t MediaCodec::onReleaseOutputBuffer(const sp<AMessage> &msg) {
+             }
+         }
+         status_t err = mBufferChannel->renderOutputBuffer(buffer, renderTimeNs);
++        if (err == OK) setDolbyVisionPlayback(true);
+
+         if (err == NO_INIT) {
+             mErrorLog.log(LOG_TAG, "rendering to non-initialized(obsolete) surface");
+@@ -7744,7 +7763,41 @@ status_t MediaCodec::connectToSurface(const sp<Surface> &surface, uint32_t *gene
+     return err == ALREADY_EXISTS ? BAD_VALUE : err;
+ }
+
++void MediaCodec::setDolbyVisionPlayback(bool playing) {
++    if (!(mFlags & kFlagDolbyVisionDecoder)
++            || playing == !!(mFlags & kFlagDolbyVisionPlaying)) {
++        return;
++    }
++    if (playing && (mState != STARTED || (mFlags & kFlagStickyError))) return;
++
++    // One edge per surface generation, not a binder lookup per frame. Texture and
++    // detached surfaces have no display layer that can be attributed to this codec.
++    if (playing) {
++        mFlags |= kFlagDolbyVisionPlaying;
++    } else {
++        mFlags &= ~kFlagDolbyVisionPlaying;
++    }
++    if (!mSurface || !mSurfaceGeneration) return;
++    const sp<IBinder> handle = mSurface->getSurfaceControlHandle();
++    if (!handle) return;
++    const sp<IBinder> sf = defaultServiceManager()->checkService(String16("SurfaceFlinger"));
++    if (!sf) return;
++
++    // Xiaomi setFpsVideoToDisplay(1, playing), extended with the actual output
++    // layer and its producer generation so unrelated clients cannot toggle it.
++    constexpr uint32_t kSetVideoPlayback = 31115;
++    Parcel data, reply;
++    data.writeInterfaceToken(String16("android.ui.ISurfaceComposer"));
++    data.writeInt32(1);
++    data.writeInt32(playing ? 1 : 0);
++    data.writeStrongBinder(handle);
++    data.writeUint32(mSurfaceGeneration);
++    status_t status = sf->transact(kSetVideoPlayback, data, &reply);
++    if (status != OK) ALOGW("Dolby Vision playback notification failed: %d", status);
++}
++
+ status_t MediaCodec::disconnectFromSurface() {
++    setDolbyVisionPlayback(false);
+     status_t err = OK;
+     if (mSurface != NULL) {
+         // Resetting generation is not technically needed, but there is no need to keep it either
+diff --git a/media/libstagefright/include/media/stagefright/MediaCodec.h b/media/libstagefright/include/media/stagefright/MediaCodec.h
+index 1d7b9f6..f14b956 100644
+--- a/media/libstagefright/include/media/stagefright/MediaCodec.h
++++ b/media/libstagefright/include/media/stagefright/MediaCodec.h
+@@ -463,6 +463,8 @@ private:
+         kFlagPushBlankBuffersOnShutdown = 4096,
+         kFlagUseBlockModel              = 8192,
+         kFlagUseCryptoAsync             = 16384,
++        kFlagDolbyVisionDecoder         = 32768,
++        kFlagDolbyVisionPlaying         = 65536,
+     };
+
+     struct BufferInfo {
+@@ -718,6 +720,7 @@ private:
+     status_t handleSetSurface(const sp<Surface> &surface, bool callCodec, bool onShutdown = false);
+     status_t connectToSurface(const sp<Surface> &surface, uint32_t *generation);
+     status_t disconnectFromSurface();
++    void setDolbyVisionPlayback(bool playing);
+
+     bool hasCryptoOrDescrambler() {
+         return mCrypto != NULL || mDescrambler != NULL;
+@@ -755,6 +758,7 @@ private:
+     }
+
+     inline void setStickyError(status_t err) {
++        setDolbyVisionPlayback(false);
+         mFlags |= kFlagStickyError;
+         mStickyError = err;
+     }
