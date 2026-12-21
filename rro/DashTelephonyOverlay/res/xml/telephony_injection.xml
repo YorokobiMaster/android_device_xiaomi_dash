@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0
+-->
+<injection package="me.sandai.telephony.SimSelectionFactory"
+           jar="/system_ext/framework/sim-selection.jar">
+    <components>
+        <component>com.android.internal.telephony.MultiSimSettingController</component>
+    </components>
+</injection>

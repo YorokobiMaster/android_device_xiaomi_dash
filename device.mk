@@ -24,6 +24,11 @@ PRODUCT_PACKAGES += \
 $(call inherit-product, $(HARDWARE_PATH)/esim/esim.mk)
 PRODUCT_PACKAGES += OpenEUICC
 
+# SIM selection
+PRODUCT_PACKAGES += \
+    DashTelephonyOverlay \
+    sim-selection
+
 # Device-specific system_server startup list.
 $(call inherit-product, $(DEVICE_PATH)/device-services.mk)
 
@@ -106,5 +111,4 @@ PRODUCT_PACKAGES += \
     DashPocoIndiaSettingsProviderOverlay \
     DashSystemUIOverlay \
     DashTelecommOverlay \
-    DashTelephonyOverlay \
     DashWifiOverlay
