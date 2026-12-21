@@ -44,6 +44,11 @@
             <item value="-91" />
         </int-array>
     </carrier_config>
+    <!-- OS4.0.4.0.XPLCNXM CarrierStudio default_v2.9.8.xml enables ViLTE
+         for MCC 460. dash satisfies vendor_miui.xml's 5G device filter. -->
+    <carrier_config device="dash" mcc="460">
+        <boolean name="carrier_vt_available_bool" value="true" />
+    </carrier_config>
     <!-- China Mobile carrier deltas, from the stock CarrierConfig.apk assets
          (carrier_config_4600{2,7,8}.xml, all identical) in
          OS3.0.305.0.WPLCNXM. These are per-carrier in stock, so keep the
