@@ -6,12 +6,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="me.sandai.wificoncurrency">
 
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.NETWORK_SETTINGS" />
 
     <application
+        android:name=".DualWifi"
         android:allowBackup="false"
         android:label="@string/title"
+        android:persistent="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.SubSettingsBase.Expressive">
 

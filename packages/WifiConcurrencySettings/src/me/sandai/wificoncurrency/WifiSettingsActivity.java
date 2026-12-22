@@ -60,6 +60,7 @@ public final class WifiSettingsActivity extends CollapsingToolbarBaseActivity {
         private WifiManager mWifi;
         private UserManager mUsers;
         private SoftApCapability mCapability;
+        private DualWifi mController;
         private PreferenceCategory mDualWifi;
         private PreferenceCategory mHotspot;
         private SelectorWithWidgetPreference mOff;
@@ -72,16 +73,17 @@ public final class WifiSettingsActivity extends CollapsingToolbarBaseActivity {
         @Override
         public void onCreatePreferences(Bundle state, String rootKey) {
             mWifi = requireContext().getSystemService(WifiManager.class);
+            mController = (DualWifi) requireActivity().getApplication();
             mUsers = requireContext().getSystemService(UserManager.class);
             setPreferenceScreen(getPreferenceManager().createPreferenceScreen(requireContext()));
 
             mDualWifi = category(R.string.dual_wifi);
             mOff = choice(mDualWifi, R.string.off, 0,
-                    () -> setMode(WIFI_MULTI_INTERNET_MODE_DISABLED));
+                    () -> mController.setMode(WIFI_MULTI_INTERNET_MODE_DISABLED));
             mSameNetwork = choice(mDualWifi, R.string.same_network, R.string.same_network_summary,
-                    () -> setMode(WIFI_MULTI_INTERNET_MODE_DBS_AP));
+                    () -> mController.setMode(WIFI_MULTI_INTERNET_MODE_DBS_AP));
             mAnyNetwork = choice(mDualWifi, R.string.any_network, R.string.any_network_summary,
-                    () -> setMode(WIFI_MULTI_INTERNET_MODE_MULTI_AP));
+                    () -> mController.setMode(WIFI_MULTI_INTERNET_MODE_MULTI_AP));
 
             mHotspot = category(R.string.hotspot);
             mBand2 = choice(mHotspot, R.string.band_2g, 0, () -> setBands(BAND_2GHZ));
@@ -119,12 +121,14 @@ public final class WifiSettingsActivity extends CollapsingToolbarBaseActivity {
         @Override
         public void onResume() {
             super.onResume();
+            mController.setListener(this::refreshDualWifi);
             refresh();
             mWifi.registerSoftApCallback(requireContext().getMainExecutor(), this);
         }
 
         @Override
         public void onPause() {
+            mController.setListener(null);
             mWifi.unregisterSoftApCallback(this);
             mCapability = null;
             super.onPause();
@@ -137,18 +141,9 @@ public final class WifiSettingsActivity extends CollapsingToolbarBaseActivity {
             refreshHotspot();
         }
 
-        private boolean canConfigureWifi() {
-            return !mUsers.hasUserRestriction(UserManager.DISALLOW_CONFIG_WIFI)
-                    && mWifi.isStaConcurrencyForMultiInternetSupported();
-        }
-
         private boolean canConfigureHotspot() {
             return !mUsers.hasUserRestriction(UserManager.DISALLOW_CONFIG_TETHERING)
                     && !mUsers.hasUserRestriction(UserManager.DISALLOW_WIFI_TETHERING);
-        }
-
-        private boolean setMode(int mode) {
-            return canConfigureWifi() && mWifi.setStaConcurrencyForMultiInternetMode(mode);
         }
 
         private boolean setBands(int... bands) {
@@ -160,14 +155,22 @@ public final class WifiSettingsActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void refresh() {
-            boolean available = canConfigureWifi();
+            refreshDualWifi();
+            refreshHotspot();
+        }
+
+        private void refreshDualWifi() {
+            boolean available = mController.canConfigure();
             mDualWifi.setEnabled(available);
             mOff.setSummary(available ? null : getString(R.string.unavailable));
-            int mode = mWifi.getStaConcurrencyForMultiInternetMode();
+            int mode = mController.mode();
             mOff.setChecked(mode == WIFI_MULTI_INTERNET_MODE_DISABLED);
             mSameNetwork.setChecked(mode == WIFI_MULTI_INTERNET_MODE_DBS_AP);
             mAnyNetwork.setChecked(mode == WIFI_MULTI_INTERNET_MODE_MULTI_AP);
-            refreshHotspot();
+            mSameNetwork.setSummary(mSameNetwork.isChecked()
+                    ? mController.status() : R.string.same_network_summary);
+            mAnyNetwork.setSummary(mAnyNetwork.isChecked()
+                    ? mController.status() : R.string.any_network_summary);
         }
 
         private void refreshHotspot() {

@@ -9,9 +9,14 @@
     <string name="dual_wifi">双 Wi‑Fi</string>
     <string name="off">关闭</string>
     <string name="same_network">仅限同一网络</string>
-    <string name="same_network_summary">系统可按需连接同一网络的另一个频段。</string>
+    <string name="same_network_summary">自动连接同一 Wi‑Fi 的两个频段。</string>
     <string name="any_network">允许不同网络</string>
-    <string name="any_network_summary">系统也可以按需在另一个频段连接不同的网络。</string>
+    <string name="any_network_summary">自动连接另一频段上已保存的 Wi‑Fi，网络名称可以不同。</string>
+    <string name="wifi_off">Wi‑Fi 已关闭</string>
+    <string name="waiting_wifi">等待连接 Wi‑Fi</string>
+    <string name="waiting_2g">已连接 5 GHz，等待连接 2.4 GHz</string>
+    <string name="waiting_5g">已连接 2.4 GHz，等待连接 5 GHz</string>
+    <string name="connected">已同时连接 2.4 GHz 和 5 GHz</string>
     <string name="hotspot">下次开启热点时使用的频段</string>
     <string name="band_2g">仅 2.4 GHz</string>
     <string name="band_5g">优先使用 5 GHz</string>

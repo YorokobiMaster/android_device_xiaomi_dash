@@ -9,9 +9,14 @@
     <string name="dual_wifi">Dual Wi‑Fi</string>
     <string name="off">Off</string>
     <string name="same_network">Same network only</string>
-    <string name="same_network_summary">The system can request a second connection on another band of the same network.</string>
+    <string name="same_network_summary">Automatically connect to both bands of the same Wi‑Fi network.</string>
     <string name="any_network">Allow different networks</string>
-    <string name="any_network_summary">The system can also request a second connection to a different network on another band.</string>
+    <string name="any_network_summary">Automatically connect to a saved network on the other band, even if its name differs.</string>
+    <string name="wifi_off">Wi‑Fi is off</string>
+    <string name="waiting_wifi">Waiting for a Wi‑Fi connection</string>
+    <string name="waiting_2g">Connected on 5 GHz · Waiting for 2.4 GHz</string>
+    <string name="waiting_5g">Connected on 2.4 GHz · Waiting for 5 GHz</string>
+    <string name="connected">Connected on both 2.4 GHz and 5 GHz</string>
     <string name="hotspot">Hotspot band on next start</string>
     <string name="band_2g">2.4 GHz only</string>
     <string name="band_5g">Prefer 5 GHz</string>
