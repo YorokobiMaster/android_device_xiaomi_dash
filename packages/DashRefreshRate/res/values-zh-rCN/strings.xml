@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="touch_sampling_rate">触控采样率</string>
+    <string name="touch_scope">所有应用</string>
+    <string name="touch_auto">跟随系统</string>
+    <string name="touch_auto_summary">由系统调节，通常为 120 Hz。</string>
+    <string name="touch_high">高（240 Hz）</string>
+    <string name="touch_high_summary">滑动时更频繁地采集触点，不改变屏幕刷新率。</string>
+    <string name="touch_ultra">超高（480 Hz）</string>
+    <string name="touch_ultra_summary">每秒最多上报 480 次触控位置，耗电量更高。</string>
+    <string name="touch_error">无法应用触控采样率，请重试</string>
+</resources>

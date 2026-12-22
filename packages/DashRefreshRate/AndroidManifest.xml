@@ -14,7 +14,43 @@
         android:defaultToDeviceProtectedStorage="true"
         android:directBootAware="true"
         android:label="Dash Refresh Rate"
-        android:persistent="true">
+        android:persistent="true"
+        android:supportsRtl="true">
+
+        <provider
+            android:name=".TouchSettingsProvider"
+            android:authorities="me.sandai.dashrefreshrate.touch"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+
+        <activity
+            android:name=".TouchSettingsActivity"
+            android:exported="true"
+            android:label="@string/touch_sampling_rate"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:theme="@style/Theme.SubSettingsBase.Expressive">
+            <intent-filter>
+                <action android:name="com.android.settings.action.IA_SETTINGS" />
+            </intent-filter>
+            <meta-data
+                android:name="com.android.settings.category"
+                android:value="com.android.settings.category.ia.display" />
+            <meta-data
+                android:name="com.android.settings.group_key"
+                android:value="category_other" />
+            <meta-data
+                android:name="com.android.settings.order"
+                android:value="8" />
+            <meta-data
+                android:name="com.android.settings.keyhint"
+                android:value="touch_sampling_rate" />
+            <meta-data
+                android:name="com.android.settings.summary_uri"
+                android:value="content://me.sandai.dashrefreshrate.touch" />
+            <meta-data
+                android:name="com.android.settings.profile"
+                android:value="primary_profile_only" />
+        </activity>
 
         <service
             android:name=".RefreshRateService"

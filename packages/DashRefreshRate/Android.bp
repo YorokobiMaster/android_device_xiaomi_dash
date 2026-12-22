@@ -7,8 +7,15 @@ package {
 
 android_app {
     name: "DashRefreshRate",
-    srcs: ["src/**/*.java"],
-    static_libs: ["vendor.xiaomi.hardware.displayfeature_aidl-V2-java"],
+    srcs: ["src/**/*.java", "src/**/*.aidl"],
+    aidl: { local_include_dirs: ["src"] },
+    static_libs: [
+        "SettingsLibCollapsingToolbarBaseActivity",
+        "SettingsLibSelectorWithWidgetPreference",
+        "SettingsLibSettingsTheme",
+        "SettingsLibTile",
+        "vendor.xiaomi.hardware.displayfeature_aidl-V2-java",
+    ],
     platform_apis: true,
     certificate: "platform",
     privileged: true,

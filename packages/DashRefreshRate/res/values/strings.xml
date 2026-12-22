@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 YorokobiMaster
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="touch_sampling_rate">Touch sampling rate</string>
+    <string name="touch_scope">All apps</string>
+    <string name="touch_auto">System default</string>
+    <string name="touch_auto_summary">Let the system choose the rate, typically 120 Hz.</string>
+    <string name="touch_high">High (240 Hz)</string>
+    <string name="touch_high_summary">Track swipes more often without changing the display refresh rate.</string>
+    <string name="touch_ultra">Ultra (480 Hz)</string>
+    <string name="touch_ultra_summary">Report up to 480 touch updates per second. This uses more battery.</string>
+    <string name="touch_error">Couldn’t apply the touch sampling rate. Try again.</string>
+</resources>

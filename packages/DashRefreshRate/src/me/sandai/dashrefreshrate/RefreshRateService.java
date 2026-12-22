@@ -29,6 +29,7 @@ public final class RefreshRateService extends Service
     private DisplayManager mDisplayManager;
     private HandlerThread mHandlerThread;
     private Handler mHandler;
+    private TouchSampling mTouchSampling;
     private SharedPreferences mPreferences;
     private RefreshRatePolicy mPolicy;
     private DisplayFeatureClient mDisplayFeatureClient;
@@ -51,6 +52,7 @@ public final class RefreshRateService extends Service
         mHandlerThread = new HandlerThread(TAG);
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
+        mTouchSampling = new TouchSampling(this, mHandler);
         mDisplayManager.registerDisplayListener(this, mHandler);
     }
 
@@ -64,13 +66,15 @@ public final class RefreshRateService extends Service
     public void onDestroy() {
         mDisplayManager.unregisterDisplayListener(this);
         mHandler.removeCallbacks(mRetrySync);
+        mHandler.post(mTouchSampling::close);
         mHandlerThread.quitSafely();
         super.onDestroy();
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        return null;
+        mHandler.post(() -> syncDefaultDisplay(false));
+        return mTouchSampling;
     }
 
     @Override
@@ -106,11 +110,15 @@ public final class RefreshRateService extends Service
         } else {
             policyState = RefreshRatePolicy.DisplayState.OTHER;
         }
-        if (!force && policyState == mLastDisplayState) {
+        boolean changed = policyState != mLastDisplayState;
+        if (!force && !changed) {
             return;
         }
         mLastDisplayState = policyState;
         mPolicy.onDisplayState(policyState);
+        if (changed) {
+            mTouchSampling.onDisplayChanged(policyState == RefreshRatePolicy.DisplayState.AWAKE);
+        }
     }
 
     @Override
