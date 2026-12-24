@@ -271,7 +271,7 @@ index 36d0f05f86ee..a46ac706fc32 100644
 +-keep class com.android.server.power.DevicePowerManagerInternal { *; }
 +-keep interface com.android.server.power.DevicePowerManagerInternal$Listener { *; }
 +
-+# Activity lifecycle APIs used by DashThermal in a separate system-server JAR.
++# Activity lifecycle APIs used by the MTK scheduling service.
 +-keep interface com.android.server.wm.ActivityTaskManagerInternal$ResumedActivityListener { *; }
 +-keepclassmembers class com.android.server.wm.ActivityTaskManagerInternal {
 +    public void registerResumedActivityListener(com.android.server.wm.ActivityTaskManagerInternal$ResumedActivityListener);
