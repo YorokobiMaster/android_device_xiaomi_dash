@@ -5,29 +5,27 @@
 
 package me.sandai.dashrefreshrate;
 
+import static me.sandai.touchfeature.TouchPanel.GAME;
+import static me.sandai.touchfeature.TouchPanel.SUPER_REPORT;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Binder;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.RemoteException;
-import android.os.ServiceManager;
 import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.function.Consumer;
 
 import me.sandai.scheduling.display.DisplayProfiles;
-import vendor.xiaomi.hw.touchfeature.ITouchFeature;
+import me.sandai.touchfeature.TouchClient;
+import me.sandai.touchfeature.TouchPanel;
 
 /** Local binder. Display transitions and user requests run on the display service's worker. */
 final class TouchSampling extends Binder {
     static final String KEY = "touch_sampling_rate";
     private static final String TAG = "TouchSampling";
-    private static final String SERVICE = ITouchFeature.DESCRIPTOR + "/default";
-    private static final int PANEL = 0;
-    private static final int GAME = 0;
-    private static final int SUPER_REPORT = 202;
 
     enum Rate {
         SYSTEM(0, R.string.touch_auto, R.string.touch_auto_summary),
@@ -48,16 +46,16 @@ final class TouchSampling extends Binder {
     private final DisplayProfiles mProfiles;
     private final Context mContext;
     private final Handler mWorker;
+    private final TouchClient mClient;
     private final Runnable mRetry = this::sync;
-    private ITouchFeature mTouch;
     private boolean mAwake;
     private int mRetries;
-    private final IBinder.DeathRecipient mDeath = this::onServiceDied;
 
     TouchSampling(Context context, Handler worker, DisplayProfiles profiles) {
         mProfiles = profiles;
         mContext = context;
         mWorker = worker;
+        mClient = new TouchClient(worker, this::onServiceDied);
     }
 
     static SharedPreferences preferences(Context context) {
@@ -79,83 +77,76 @@ final class TouchSampling extends Binder {
             if (success) {
                 mWorker.removeCallbacks(mRetry);
                 preferences(mContext).edit().putInt(KEY, rate.hz).apply();
+                mProfiles.setManualTouch(rate != Rate.SYSTEM);
             } else if (mAwake) {
                 // The second HAL call can fail after the first mode has changed.
                 restore();
             }
-            mProfiles.setManualTouch(selected(mContext) != Rate.SYSTEM);
             mContext.getMainExecutor().execute(() -> result.accept(success));
         });
     }
 
     void onDisplayChanged(boolean awake) {
         mAwake = awake;
-        mProfiles.setManualTouch(selected(mContext) != Rate.SYSTEM);
         if (selected(mContext) != Rate.SYSTEM) restore();
     }
 
     private void onServiceDied() {
-        mWorker.post(() -> {
-            mTouch = null;
-            if (mAwake && selected(mContext) != Rate.SYSTEM) restore();
-        });
+        if (mAwake && selected(mContext) != Rate.SYSTEM) restore();
     }
 
     private void restore() {
+        // A delayed SYSTEM rollback must finish before automatic GAME tuning resumes.
+        mProfiles.setManualTouch(true);
         mWorker.removeCallbacks(mRetry);
         mRetries = 0;
         sync();
     }
 
     private void sync() {
-        Rate rate = mAwake ? selected(mContext) : Rate.SYSTEM;
-        if (apply(rate)) return;
-        if (mRetries++ < 3) {
-            mWorker.postDelayed(mRetry, 1000);
-        } else {
+        Rate saved = selected(mContext);
+        Rate rate = mAwake ? saved : Rate.SYSTEM;
+        if (!apply(rate)) {
+            if (mRetries++ < 3) {
+                mWorker.postDelayed(mRetry, 1000);
+                return;
+            }
             Log.w(TAG, "Could not restore " + rate);
         }
+        mProfiles.setManualTouch(saved != Rate.SYSTEM);
     }
 
     private boolean apply(Rate rate) {
         try {
-            if (mTouch == null) {
-                IBinder binder = ServiceManager.checkService(SERVICE);
-                if (binder == null) return false;
-                binder.linkToDeath(mDeath, 0);
-                mTouch = ITouchFeature.Stub.asInterface(binder);
-            }
+            TouchPanel panel = mClient.panel();
             int game = rate == Rate.SYSTEM ? 0 : 1;
             int boost = rate == Rate.ULTRA ? 1 : 0;
             if (game == 1) {
-                if (mTouch.setModeValue(PANEL, GAME, 1) < 0
-                        || mTouch.setModeValue(PANEL, SUPER_REPORT, boost) < 0) return false;
+                if (panel.command(GAME, 1) < 0
+                        || panel.command(SUPER_REPORT, boost) < 0) return false;
             } else {
                 // Always release GAME, even if the HAL rejects the super-report reset.
                 int release;
                 try {
-                    if (mTouch.setModeValue(PANEL, SUPER_REPORT, 0) < 0) return false;
+                    if (panel.command(SUPER_REPORT, 0) < 0) return false;
                 } finally {
-                    release = mTouch.setModeValue(PANEL, GAME, 0);
+                    release = panel.command(GAME, 0);
                 }
                 if (release < 0) return false;
             }
 
             // The HAL queues both writes on its own thread. Retry only the reads on our
             // worker: an immediate stale value must not roll back a still-pending change.
-            String status;
+            int report;
             int current;
             for (int delay = 16; ; delay *= 2) {
                 SystemClock.sleep(delay);
-                current = mTouch.getModeCurValue(PANEL, GAME);
-                // Mode 202's integer getter returns zero even when enabled.
-                status = mTouch.getModeCurValueString(PANEL, SUPER_REPORT);
-                if (current == game && status != null
-                        && status.substring(status.lastIndexOf(':') + 1).trim()
-                                .equals(Integer.toString(boost))) return true;
+                current = panel.read(GAME);
+                report = panel.read(SUPER_REPORT);
+                if (current == game && report == boost) return true;
                 if (delay >= 64) break;
             }
-            Log.w(TAG, "Unconfirmed " + rate + ": game=" + current + ", report=" + status);
+            Log.w(TAG, "Unconfirmed " + rate + ": game=" + current + ", report=" + report);
             return false;
         } catch (RemoteException | RuntimeException e) {
             Log.w(TAG, "Cannot apply " + rate, e);
@@ -166,6 +157,6 @@ final class TouchSampling extends Binder {
     void close() {
         mWorker.removeCallbacks(mRetry);
         if (mAwake && selected(mContext) != Rate.SYSTEM) apply(Rate.SYSTEM);
-        if (mTouch != null) mTouch.asBinder().unlinkToDeath(mDeath, 0);
+        mClient.close();
     }
 }

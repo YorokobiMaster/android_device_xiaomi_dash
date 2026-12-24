@@ -14,6 +14,7 @@ android_app {
         "SettingsLibSelectorWithWidgetPreference",
         "SettingsLibSettingsTheme",
         "SettingsLibTile",
+        "touchfeature-client",
         "vendor.xiaomi.hardware.displayfeature_aidl-V2-java",
     ],
     platform_apis: true,
