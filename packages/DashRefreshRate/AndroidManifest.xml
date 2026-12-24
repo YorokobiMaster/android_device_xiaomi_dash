@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <queries>
+        <provider android:authorities="me.sandai.dashthermal.performance" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:defaultToDeviceProtectedStorage="true"

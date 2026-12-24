@@ -16,6 +16,8 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
+import me.sandai.scheduling.display.DisplayProfiles;
+
 public final class RefreshRateService extends Service
         implements DisplayManager.DisplayListener, RefreshRatePolicy.Store {
     private static final String TAG = "DashRefreshRate";
@@ -32,6 +34,7 @@ public final class RefreshRateService extends Service
     private TouchSampling mTouchSampling;
     private SharedPreferences mPreferences;
     private RefreshRatePolicy mPolicy;
+    private DisplayProfiles mProfiles;
     private DisplayFeatureClient mDisplayFeatureClient;
     private RefreshRatePolicy.DisplayState mLastDisplayState;
     private boolean mRetryScheduled;
@@ -52,7 +55,8 @@ public final class RefreshRateService extends Service
         mHandlerThread = new HandlerThread(TAG);
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
-        mTouchSampling = new TouchSampling(this, mHandler);
+        mProfiles = new DisplayProfiles(this, mHandler);
+        mTouchSampling = new TouchSampling(this, mHandler, mProfiles);
         mDisplayManager.registerDisplayListener(this, mHandler);
     }
 
@@ -66,6 +70,7 @@ public final class RefreshRateService extends Service
     public void onDestroy() {
         mDisplayManager.unregisterDisplayListener(this);
         mHandler.removeCallbacks(mRetrySync);
+        mHandler.post(mProfiles::close);
         mHandler.post(mTouchSampling::close);
         mHandlerThread.quitSafely();
         super.onDestroy();
@@ -114,10 +119,15 @@ public final class RefreshRateService extends Service
         if (!force && !changed) {
             return;
         }
+        if (changed && policyState != RefreshRatePolicy.DisplayState.AWAKE) {
+            mProfiles.setAwake(false);
+        }
         mLastDisplayState = policyState;
         mPolicy.onDisplayState(policyState);
         if (changed) {
-            mTouchSampling.onDisplayChanged(policyState == RefreshRatePolicy.DisplayState.AWAKE);
+            boolean awake = policyState == RefreshRatePolicy.DisplayState.AWAKE;
+            mTouchSampling.onDisplayChanged(awake);
+            if (awake) mProfiles.setAwake(true);
         }
     }
 

@@ -17,6 +17,7 @@ import android.util.Log;
 
 import java.util.function.Consumer;
 
+import me.sandai.scheduling.display.DisplayProfiles;
 import vendor.xiaomi.hw.touchfeature.ITouchFeature;
 
 /** Local binder. Display transitions and user requests run on the display service's worker. */
@@ -44,6 +45,7 @@ final class TouchSampling extends Binder {
         }
     }
 
+    private final DisplayProfiles mProfiles;
     private final Context mContext;
     private final Handler mWorker;
     private final Runnable mRetry = this::sync;
@@ -52,7 +54,8 @@ final class TouchSampling extends Binder {
     private int mRetries;
     private final IBinder.DeathRecipient mDeath = this::onServiceDied;
 
-    TouchSampling(Context context, Handler worker) {
+    TouchSampling(Context context, Handler worker, DisplayProfiles profiles) {
+        mProfiles = profiles;
         mContext = context;
         mWorker = worker;
     }
@@ -71,6 +74,7 @@ final class TouchSampling extends Binder {
 
     void select(Rate rate, Consumer<Boolean> result) {
         mWorker.post(() -> {
+            if (mAwake) mProfiles.setManualTouch(true);
             boolean success = mAwake && apply(rate);
             if (success) {
                 mWorker.removeCallbacks(mRetry);
@@ -79,12 +83,14 @@ final class TouchSampling extends Binder {
                 // The second HAL call can fail after the first mode has changed.
                 restore();
             }
+            mProfiles.setManualTouch(selected(mContext) != Rate.SYSTEM);
             mContext.getMainExecutor().execute(() -> result.accept(success));
         });
     }
 
     void onDisplayChanged(boolean awake) {
         mAwake = awake;
+        mProfiles.setManualTouch(selected(mContext) != Rate.SYSTEM);
         if (selected(mContext) != Rate.SYSTEM) restore();
     }
 

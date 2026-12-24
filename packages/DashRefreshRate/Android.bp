@@ -7,9 +7,9 @@ package {
 
 android_app {
     name: "DashRefreshRate",
-    srcs: ["src/**/*.java", "src/**/*.aidl"],
-    aidl: { local_include_dirs: ["src"] },
+    srcs: ["src/**/*.java"],
     static_libs: [
+        "scheduling-display",
         "SettingsLibCollapsingToolbarBaseActivity",
         "SettingsLibSelectorWithWidgetPreference",
         "SettingsLibSettingsTheme",
