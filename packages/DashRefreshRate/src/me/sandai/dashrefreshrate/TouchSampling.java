@@ -18,7 +18,7 @@ import android.util.Log;
 
 import java.util.function.Consumer;
 
-import me.sandai.scheduling.display.DisplayProfiles;
+import me.sandai.display.profiles.DisplayProfiles;
 import me.sandai.touchfeature.TouchClient;
 import me.sandai.touchfeature.TouchPanel;
 

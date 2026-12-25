@@ -10,9 +10,6 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
-    <queries>
-        <provider android:authorities="me.sandai.scheduling.performance" />
-    </queries>
 
     <application
         android:allowBackup="false"

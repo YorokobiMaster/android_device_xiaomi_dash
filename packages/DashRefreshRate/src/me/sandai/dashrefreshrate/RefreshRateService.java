@@ -16,7 +16,7 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
-import me.sandai.scheduling.display.DisplayProfiles;
+import me.sandai.display.profiles.DisplayProfiles;
 
 public final class RefreshRateService extends Service
         implements DisplayManager.DisplayListener, RefreshRatePolicy.Store {

@@ -9,7 +9,7 @@ android_app {
     name: "DashRefreshRate",
     srcs: ["src/**/*.java"],
     static_libs: [
-        "scheduling-display",
+        "display-profiles",
         "SettingsLibCollapsingToolbarBaseActivity",
         "SettingsLibSelectorWithWidgetPreference",
         "SettingsLibSettingsTheme",
