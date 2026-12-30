@@ -1,4 +1,0 @@
-# Copyright (C) 2026 YorokobiMaster
-# SPDX-License-Identifier: Apache-2.0
-
-user=_app seinfo=platform isPrivApp=true name=me.sandai.dashfod domain=priv_app type=privapp_data_file levelFrom=user

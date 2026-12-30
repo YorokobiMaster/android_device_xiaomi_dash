@@ -5,5 +5,6 @@
         <item>me.sandai.dashfod.DashFodService</item>
         <item>me.sandai.power.mtk.PowerService</item>
         <item>me.sandai.dasheyecare.NightLightBridge</item>
+        <item>me.sandai.touchfeature.TouchFeatureService</item>
     </string-array>
 </resources>

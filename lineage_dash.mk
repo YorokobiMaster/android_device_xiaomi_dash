@@ -23,7 +23,20 @@ PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS :=
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 $(call inherit-product, device/xiaomi/dash/device.mk)
-$(call inherit-product, device/xiaomi/dash/lineage.mk)
+
+PRODUCT_PACKAGES += Pentas
+
+# Charging control implements Lineage's health interface.
+PRODUCT_PACKAGES += \
+    dash-fast-charge \
+    dash-health
+DEVICE_PACKAGE_OVERLAYS += device/xiaomi/dash/health/overlay
+$(call soong_config_set,dash,charging_settings_lib,//device/xiaomi/dash:dash-charging-speed-settings)
+
+# These overlays reference LineageParts and Lineage platform resources.
+PRODUCT_PACKAGES += \
+    DashLineagePartsOverlay \
+    DashSettingsOverlay
 
 $(call inherit-product-if-exists, vendor/sandai/config/local.mk)
 

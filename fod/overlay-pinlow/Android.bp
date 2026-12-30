@@ -1,7 +1,0 @@
-// Copyright (C) 2026 YorokobiMaster
-// SPDX-License-Identifier: Apache-2.0
-runtime_resource_overlay {
-    name: "DashPinLowOverlay",
-    certificate: "platform",
-    system_ext_specific: true,
-}
