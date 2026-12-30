@@ -94,7 +94,6 @@ PRODUCT_COPY_FILES += \
 
 # Display
 PRODUCT_PACKAGES += \
-    DashRefreshRate \
     dash-displayfeature-compat
 
 # Init
