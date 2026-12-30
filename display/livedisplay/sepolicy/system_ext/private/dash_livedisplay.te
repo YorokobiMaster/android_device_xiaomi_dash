@@ -9,11 +9,8 @@ hal_server_domain(dash_livedisplay, hal_lineage_livedisplay)
 
 set_prop(dash_livedisplay, dash_livedisplay_prop)
 
-# addService goes through servicemanager; hal_server_domain only carries
-# attributes on this branch and does not grant the binder call. Without this
-# the publish is denied and system_server's LiveDisplayService blocks in
-# onBootPhase until the watchdog restarts it.
-binder_call(dash_livedisplay, servicemanager)
+# Publish IDisplayModes and receive waitForService callbacks for the stock HAL.
+binder_use(dash_livedisplay)
 
 # NDK binder opens /sys/kernel/tracing/trace_marker on the first transaction.
 # The service runs as uid system and tracing is optional; silence the

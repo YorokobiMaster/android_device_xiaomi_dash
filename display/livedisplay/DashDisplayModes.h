@@ -11,15 +11,9 @@
 
 #include "DashLiveDisplayCore.h"
 
-// Thin vendor.lineage.livedisplay.IDisplayModes adapter over
-// DashLiveDisplayCore. All state lives in the core; this class only
-// translates AIDL types and status codes.
 class DashDisplayModes final
     : public aidl::vendor::lineage::livedisplay::BnDisplayModes {
  public:
-  DashDisplayModes(dash::DashLiveDisplayCore::PropertyGet property_get = nullptr,
-                   dash::DashLiveDisplayCore::PropertySet property_set = nullptr);
-
   ::ndk::ScopedAStatus getDisplayModes(
       std::vector<aidl::vendor::lineage::livedisplay::DisplayMode>* out) override;
   ::ndk::ScopedAStatus getCurrentDisplayMode(
