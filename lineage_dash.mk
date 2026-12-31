@@ -31,7 +31,6 @@ PRODUCT_PACKAGES += \
     dash-fast-charge \
     dash-health
 DEVICE_PACKAGE_OVERLAYS += device/xiaomi/dash/health/overlay
-$(call soong_config_set,dash,charging_settings_lib,//device/xiaomi/dash:dash-charging-speed-settings)
 
 # These overlays reference LineageParts and Lineage platform resources.
 PRODUCT_PACKAGES += \
