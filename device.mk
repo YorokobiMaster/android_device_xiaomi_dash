@@ -20,6 +20,15 @@ DEVICE_PACKAGE_OVERLAYS += $(HARDWARE_PATH)/fingerprint/overlay
 PRODUCT_ENFORCE_RRO_EXCLUDED_OVERLAYS += $(HARDWARE_PATH)/fingerprint/overlay/frameworks/base/packages/SystemUI
 DEVICE_PACKAGE_OVERLAYS += $(DEVICE_PATH)/overlay
 
+# SurfaceFlinger supports per-rate work durations on this ROM.
+PRODUCT_SYSTEM_PROPERTIES += \
+    debug.sf.late.app.duration.120=11600000 \
+    debug.sf.late.sf.duration.120=10300000 \
+    debug.sf.early.app.duration.120=11600000 \
+    debug.sf.early.sf.duration.120=10300000 \
+    debug.sf.earlyGl.app.duration.120=11600000 \
+    debug.sf.earlyGl.sf.duration.120=10300000
+
 # LiveDisplay applies Night Light requests through the Xiaomi HAL.
 PRODUCT_PACKAGES += \
     dash-livedisplay \
