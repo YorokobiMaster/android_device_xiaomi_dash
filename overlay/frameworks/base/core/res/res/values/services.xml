@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (C) 2026 YorokobiMaster; SPDX-License-Identifier: Apache-2.0 -->
 <resources>
+    <string name="config_defaultAttentionService" translatable="false">me.sandai.attention/.ScreenAttentionService</string>
+    <bool name="config_adaptive_sleep_available">true</bool>
+
     <string-array name="config_deviceSpecificSystemServices" translatable="false">
         <item>me.sandai.dashfod.DashFodService</item>
         <item>me.sandai.power.mtk.PowerService</item>

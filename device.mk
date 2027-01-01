@@ -13,7 +13,8 @@ PRODUCT_SOONG_NAMESPACES += $(DEVICE_PATH)
 
 $(call soong_config_set_bool,dash,wake_app,true)
 PRODUCT_PACKAGES += DashWake privapp-permissions-dashwake
-DEVICE_PACKAGE_OVERLAYS += $(HARDWARE_PATH)/gestures/aov/overlay
+
+PRODUCT_PACKAGES += ScreenAttention
 
 $(call inherit-product, hardware/pin-layout/pin-layout.mk)
 DEVICE_PACKAGE_OVERLAYS += $(HARDWARE_PATH)/fingerprint/overlay
