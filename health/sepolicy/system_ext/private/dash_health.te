@@ -19,8 +19,6 @@ binder_call(dash_health, servicemanager)
 # NDK binder opens /sys/kernel/tracing/trace_marker on the first transaction.
 dontaudit dash_health self:capability { dac_override dac_read_search };
 
-# Keep smart_chg's vendor label so its existing MiCharge/thermal clients retain
-# access. The HAL's sole sysfs command path is the stock battery smart_chg node.
 allow dash_health sysfs_battery_supply:file { getattr open read write };
 allow dash_health sysfs_batteryinfo:dir search;
 allow dash_health sysfs_battery_supply:dir search;

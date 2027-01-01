@@ -12,10 +12,6 @@ import lineageos.health.HealthInterface;
 public final class ChargingSpeed {
     private ChargingSpeed() {}
 
-    public static boolean isSupported(Context context) {
-        return HealthInterface.getInstance(context).isFastChargeSupported();
-    }
-
     public static int getMode(Context context) {
         return HealthInterface.getInstance(context).getFastChargeMode();
     }
