@@ -4,7 +4,7 @@ java_library {
     name: "dash-brightness",
     srcs: ["//hardware/xiaomi/dash:brightness-policy-sources"],
     libs: ["services.core"],
-    static_libs: ["vendor.xiaomi.hardware.displayfeature_aidl-V2-java"],
+    static_libs: ["displayfeature-client"],
     platform_apis: true,
     system_ext_specific: true,
     installable: true,
