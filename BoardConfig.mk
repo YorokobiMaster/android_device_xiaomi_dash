@@ -22,8 +22,11 @@ AB_OTA_PARTITIONS := $(DASH_OTA_PARTITIONS)
 BOARD_PARTIAL_OTA_UPDATE_PARTITIONS_LIST := $(AB_OTA_PARTITIONS)
 BOARD_SUPER_PARTITION_SIZE := 12884901888
 
-SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(DEVICE_PATH)/display/livedisplay/sepolicy/system_ext/private
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(HARDWARE_PATH)/display/livedisplay/sepolicy/system_ext/private
 ifeq ($(TARGET_PRODUCT),lineage_dash)
-SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(DEVICE_PATH)/health/sepolicy/system_ext/private
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += \
+    $(HARDWARE_PATH)/charging/sepolicy/system_ext/private \
+    $(HARDWARE_PATH)/charging/sepolicy/mode \
+    $(DEVICE_PATH)/sepolicy/system_ext/private
 include packages/apps/Pentas/sepolicy/sepolicy.mk
 endif

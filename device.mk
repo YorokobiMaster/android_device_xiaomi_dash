@@ -31,10 +31,8 @@ PRODUCT_SYSTEM_PROPERTIES += \
     debug.sf.earlyGl.sf.duration.120=10300000
 
 # LiveDisplay applies Night Light requests through the Xiaomi HAL.
-PRODUCT_PACKAGES += \
-    dash-livedisplay \
-    dash-eyecare \
-    DashEyeCareOverlay
+$(call soong_config_set,dash,night_light,livedisplay)
+PRODUCT_PACKAGES += dash-livedisplay
 PRODUCT_SYSTEM_SERVER_JARS_EXTRA += \
     system_ext:dash-fod \
     system_ext:dash-brightness \
@@ -48,5 +46,4 @@ $(call inherit-product, $(HARDWARE_PATH)/connectivity/device.mk)
 PRODUCT_PACKAGES += \
     DashFrameworkResOverlay \
     DashSystemUIOverlay \
-    DashTelephonyOverlay \
     DashWifiOverlay

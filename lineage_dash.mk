@@ -26,11 +26,11 @@ $(call inherit-product, device/xiaomi/dash/device.mk)
 
 PRODUCT_PACKAGES += Pentas
 
-# Charging control implements Lineage's health interface.
+$(call soong_config_set_bool,dash,lineage_health_sdk,true)
 PRODUCT_PACKAGES += \
     dash-fast-charge \
     dash-health
-DEVICE_PACKAGE_OVERLAYS += device/xiaomi/dash/health/overlay
+DEVICE_PACKAGE_OVERLAYS += hardware/xiaomi/dash/charging/lineage/overlay
 
 # These overlays reference LineageParts and Lineage platform resources.
 PRODUCT_PACKAGES += \
